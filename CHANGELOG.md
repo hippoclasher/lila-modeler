@@ -7,6 +7,11 @@ All notable changes to Lila Modeler are documented here. The format follows
 
 ## [1.1.0] - 2026-11-29
 
+A minor release on top of 1.0.2: a call activity can run the process it calls, so a sub-process
+that several processes share is modelled once; a start event can change its arrival rate during the
+run; and a message intermediate catch event on its own simulates as a wait. Models and scenarios
+that ran on 1.0.2 give the same results.
+
 ### Added
 
 - **Call activities that run the process they call (R-PLAN-6)**: a call activity marked
