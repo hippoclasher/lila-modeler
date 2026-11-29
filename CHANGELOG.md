@@ -5,6 +5,8 @@ All notable changes to Lila Modeler are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+
 ### Added
 
 - **Call activities that run the process they call (R-PLAN-6)**: a call activity marked
