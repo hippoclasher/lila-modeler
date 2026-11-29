@@ -108,6 +108,13 @@
         { "name": "ref", "isAttr": true, "type": "String" },
         { "name": "value", "isAttr": true, "type": "String" }
       ]
+    },
+    {
+      "name": "ExpandedCall",
+      "extends": ["bpmn:CallActivity"],
+      "properties": [
+        { "name": "expand", "isAttr": true, "type": "Boolean" }
+      ]
     }
   ]
 }

@@ -10,6 +10,8 @@ export interface PrepareSimulationOptions {
    * React in it, so it reads the language store directly instead of taking a hook.
    */
   locale?: Locale | undefined;
+  /** R-PLAN-6: the project's other processes by BPMN process id, for the call activities that run them. */
+  called?: ReadonlyMap<string, string> | undefined;
 }
 
 /**
@@ -45,7 +47,7 @@ export async function prepareSimulation(xml: string, file: string, scenarios: Re
   const scenario = parsed.data;
   // #546: the process the project's scenarios target is the one simulated, wherever its pool is:
   // all of them, as the editor's panel and seeding count them, not only the one that runs.
-  const model = await validateBpmnModel(xml, { locale, scenarios: Object.values(scenarios) });
+  const model = await validateBpmnModel(xml, { locale, scenarios: Object.values(scenarios), called: options.called });
   if (scenario.model === undefined || scenario.run === undefined) throw new Error(S.simulacion.errorFaltaModelORun);
   const accepted = typeof expectedModel === 'string' ? [expectedModel] : expectedModel;
   if (!accepted.includes(scenario.model)) throw new Error(S.simulacion.errorModeloDistinto(scenario.model, accepted[accepted.length - 1] ?? 'model.bpmn'));

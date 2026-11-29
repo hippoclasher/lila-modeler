@@ -238,6 +238,26 @@ describe('los campos que se ofrecen son los del tipo de elemento', () => {
     expect(hay('campo-elements.StartEvent_Request.processingTime')).toBe(false);
   });
 
+  it('R-ARR-12: un inicio añade fases de llegada; el inicio de la fase se teclea en la unidad base', () => {
+    montar(
+      <Anfitrion
+        inicial={base({ elements: { StartEvent_Request: { interTriggerTimer: { type: 'constant', value: 600 } } } })}
+      />,
+    );
+    seleccionar('StartEvent_Request');
+    irAPaso('arrivals');
+    expect(hay('campo-elements.StartEvent_Request.arrivalPhases')).toBe(false);
+    pulsar(es.escenario.anadirEtiqueta(es.escenario.campos['arrivalPhases']!));
+    // The label of `from` inside a phase is the phase's own, not the calendar's «Desde».
+    expect(document.body.textContent).toContain(es.escenario.campos['arrivalPhases.from']!);
+    teclear('campo-elements.StartEvent_Request.arrivalPhases[0].from', '120');
+    elegir('campo-elements.StartEvent_Request.arrivalPhases[0].interTriggerTimer', '0');
+    const fase = ((ultimo['elements'] as Json)['StartEvent_Request'] as Json)['arrivalPhases'] as Json[];
+    // 120 min are stored as 7 200 s.
+    expect(fase[0]!['from']).toBe(7_200);
+    expect(fase[0]!['interTriggerTimer']).toBeDefined();
+  });
+
   it('un flujo solo ofrece la probabilidad', () => {
     montar(<Anfitrion inicial={base()} />);
     seleccionar('Flow_ScreeningGood');

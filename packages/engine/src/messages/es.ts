@@ -232,6 +232,12 @@ export const es: Catalog = {
       `${name === '' ? `${id} (${qname})` : `${id} (${qname}, "${name}")`}: ${construction} no soportado por el simulador.`,
     'E-PARSE-INCOMPLETO': (id, notice) =>
       `${id}: el lector XML descartó contenido del modelo, que quedó incompleto: ${notice}.`,
+    'E-LLAMADA/sin-proceso': (id, processId) =>
+      `${id}: la actividad de llamada está marcada para ejecutar el proceso al que llama, pero ningún otro proceso del proyecto es ${processId === '' ? '(sin calledElement)' : processId}.`,
+    'E-LLAMADA/ciclo': (id, processId) =>
+      `${id}: la actividad de llamada ejecuta ${processId}, que ya se está ejecutando más arriba en la misma cadena de llamadas; un proceso no puede llamarse a sí mismo.`,
+    'E-LLAMADA/marcador': (id, processId) =>
+      `${id}: una actividad de llamada que ejecuta ${processId} en su lugar no puede llevar un marcador de bucle ni de instancia múltiple.`,
     'W-PARSE/otro-proceso': (id, processId, notice) =>
       `${id}: aviso del lector XML en ${processId}, otro proceso del archivo que Lila no simula: ${notice}.`,
     'W-PARSE/flujo-ausente': (id, notice) =>
@@ -284,6 +290,10 @@ export const es: Catalog = {
       `las probabilidades del XOR suman 0; no hay ruta posible (${path}).`,
     'E-BUCLE-SIN-SALIDA': (path) =>
       `un bucle con probabilidad 1 y sin loopMaximum nunca termina (${path}).`,
+    'E-FASES-LLEGADA/sin-base': (path) =>
+      `las fases de llegada necesitan el tiempo entre llegadas propio del inicio, que rige antes de la primera fase (${path}).`,
+    'E-FASES-LLEGADA/orden': (path) =>
+      `cada fase de llegada debe empezar después de la anterior (${path}).`,
     'E-SIN-PARADA': (path) =>
       `falta una condición de parada; declara la duración de la corrida o las llegadas máximas (${path}).`,
     'W-SIN-SEED': (path) =>

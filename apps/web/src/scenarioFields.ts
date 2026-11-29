@@ -66,7 +66,7 @@ export function fieldsForKind(
         'calendar',
       ];
     case 'start':
-      return ['interTriggerTimer', 'triggerCount', 'calendar', 'fixedCost'];
+      return ['interTriggerTimer', 'arrivalPhases', 'triggerCount', 'calendar', 'fixedCost'];
     case 'timer':
       return ['processingTime', 'calendar', 'fixedCost'];
     case 'end':
@@ -136,7 +136,7 @@ const RESERVADOS = new Set(['priority', 'preempt', 'batch', 'conditions']);
  * - `run`: no element field at all; the step edits `run.*`.
  */
 export const CAMPOS_DE_PASO: Record<PasoId, readonly string[]> = {
-  arrivals: ['interTriggerTimer', 'triggerCount'],
+  arrivals: ['interTriggerTimer', 'arrivalPhases', 'triggerCount'],
   // ADR-033 § 3 and § 4: a task offers `loop` with a loop marker and `instances` with a
   // multi-instance marker (`fieldsForKind`); a `loop` problem (`E-BUCLE-SIN-SALIDA`) lands here.
   times: ['processingTime', 'fixedCost', 'priority', 'preempt', 'batch', 'loop', 'instances'],
@@ -203,7 +203,12 @@ export function esTiempoEnSegundos(ruta: readonly (string | number)[]): boolean 
     return ruta[1] === 'duration' || ruta[1] === 'warmup' || ruta[1] === 'serviceLevel';
   }
   if (ruta[0] !== 'elements' || ruta.length < 4) return false;
-  if (typeof ruta[2] !== 'string' || !DISTRIBUCIONES_DE_TIEMPO.has(ruta[2])) return false;
+  // R-ARR-12: `arrivalPhases[i].from` is seconds since `run.start`, and each phase's
+  // `interTriggerTimer` is a time like the start's own.
+  if (ruta[2] === 'arrivalPhases') {
+    if (ruta.length === 5) return ruta[4] === 'from';
+    if (ruta[4] !== 'interTriggerTimer') return false;
+  } else if (typeof ruta[2] !== 'string' || !DISTRIBUCIONES_DE_TIEMPO.has(ruta[2])) return false;
   const ultimo = ruta[ruta.length - 1];
   return typeof ultimo === 'string' && PARAMETROS_DE_TIEMPO.has(ultimo);
 }

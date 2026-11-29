@@ -312,7 +312,7 @@ test('(e) a parallel event gateway, `instantiate="true"` and `instantiate="1"` s
   }
 });
 
-test('(e) a standalone intermediate message catch event stays `E-NOSOP`', async () => {
+test('(e) a standalone intermediate message catch event is a wait (R-MSG-3)', async () => {
   const { errors, ir } = await nosop(
     definitions(`    <bpmn:startEvent id="Start_Proceso" />
     <bpmn:sequenceFlow id="Flow_Start_Espera" sourceRef="Start_Proceso" targetRef="Event_Respuesta" />
@@ -323,7 +323,25 @@ test('(e) a standalone intermediate message catch event stays `E-NOSOP`', async 
     <bpmn:endEvent id="End_Proceso" name="Fin" />`),
   );
 
-  // § 3: only a branch of a supported event-based gateway makes a message event simulable.
+  // § 9.2: on its own, with one incoming and one outgoing flow, it is a delay like a timer.
+  expect(errors).toEqual([]);
+  expect(ir.nodes['Event_Respuesta']?.type).toBe('timer');
+});
+
+test('(e) a standalone intermediate message catch event with two ways in stays `E-NOSOP`', async () => {
+  const { errors, ir } = await nosop(
+    definitions(`    <bpmn:startEvent id="Start_Proceso" />
+    <bpmn:startEvent id="Start_Otro" />
+    <bpmn:sequenceFlow id="Flow_Start_Espera" sourceRef="Start_Proceso" targetRef="Event_Respuesta" />
+    <bpmn:sequenceFlow id="Flow_Otro_Espera" sourceRef="Start_Otro" targetRef="Event_Respuesta" />
+    <bpmn:intermediateCatchEvent id="Event_Respuesta" name="Llega respuesta">
+      <bpmn:messageEventDefinition id="Trigger_Respuesta" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="Flow_Respuesta_Fin" sourceRef="Event_Respuesta" targetRef="End_Proceso" />
+    <bpmn:endEvent id="End_Proceso" name="Fin" />`),
+  );
+
+  // § 3: neither a branch of a supported event-based gateway nor a catch event on its own.
   expect(errors).toEqual([
     'Event_Respuesta (bpmn:intermediateCatchEvent, "Llega respuesta"): message event not supported by the simulator.',
   ]);

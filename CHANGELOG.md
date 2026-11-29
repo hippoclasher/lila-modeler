@@ -3,6 +3,52 @@
 All notable changes to Lila Modeler are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- **Call activities that run the process they call (R-PLAN-6)**: a call activity marked
+  `lila:expand="true"` whose `calledElement` is another process of the same `.lila` now runs that
+  process in place, as an embedded sub-process would, in the CLI, the MCP server and the app. A
+  sub-process that several processes share is modelled once and called from each, and the numbers
+  stay those of the embedded drawing: called once, the run is the same as with the process drawn
+  embedded with the same ids. Called at more than one place in a run, each copy's ids are qualified
+  as `<callActivityId>__<id>`, and a scenario entry under the called model's own id applies to every
+  copy. The app's properties panel has a checkbox for the mark on a call activity. A call activity
+  without the mark is still a task with its own duration (R-PLAN-4). New error `E-LLAMADA` for a
+  marked call activity that calls no process of the project, calls itself further down, or carries
+  a loop or multi-instance marker. A process that another runs in place may keep no scenario of
+  its own: `lila scenario delete` and `delete_scenario` let its last one go, and the app does not
+  write back the AS-IS it shows for such a process until it is edited.
+- **Arrival phases (R-ARR-12)**: a start event can change its time between arrivals during the run.
+  `arrivalPhases` is a list of `{ from, interTriggerTimer }`, with `from` in seconds since
+  `run.start`; each phase lasts until the next one, and before the first the start's own
+  `interTriggerTimer` applies. A peak season is now one start with two phases instead of a second
+  start and a delay timer. The Arrivals step of the Simulate panel edits the phases, with their
+  start in the scenario's time unit. A scenario without phases draws exactly as before. New error
+  `E-FASES-LLEGADA` for phases without the start's own time or out of order. The scenario sheet
+  (Excel/CSV) carries the start's base time only; phases are kept as they are when a sheet is
+  imported.
+
+- **A message intermediate catch event on its own is a wait (R-MSG-3)**: a
+  `bpmn:intermediateCatchEvent` with one `messageEventDefinition`, one incoming and one outgoing
+  flow, and no event-based gateway in front of it, simulates like an intermediate timer: it holds
+  the token for its `processingTime`, 24×7 unless it declares a `calendar`, with no resource. It was
+  `E-NOSOP` before, so a wait for a customer's or supplier's answer had to be drawn as a timer. The
+  message itself is still not simulated, and the same diagram drawn with a timer gives
+  byte-identical results. A message catch event with more than one way in or out, and the message
+  branch of an event-based gateway outside the profile, stay `E-NOSOP`.
+
+### Fixed
+
+- **SVG export closer to the editor**: `lila export diagram`, `export_diagram` and the diagram in
+  the process document now draw the task-type marker (user, manual, send, receive, service, script,
+  business rule) and move a long task name below it instead of over it. A black-box pool writes its
+  name across its middle, as bpmn-js does, instead of in a narrow band that cut it into pieces
+  (`Betreibe|r`). A pool or lane title keeps its words whole, and an event's, gateway's or data
+  element's label widens before it wraps into more lines than its DI box holds, so it no longer
+  grows down into its own shape.
+
 ## [1.0.2] - 2026-11-11
 
 A patch for 1.0.1 with fixes only, from the review of 1.0.0 as a Bizagi alternative: agents can

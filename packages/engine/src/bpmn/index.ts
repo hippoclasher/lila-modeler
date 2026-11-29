@@ -6,3 +6,4 @@ export * from './validate-report.js';
 export * from './attributes.js';
 export * from './render-svg.js';
 export * from './annotation-holders.js';
+export * from './expand-calls.js';

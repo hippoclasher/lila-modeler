@@ -232,6 +232,57 @@ describe('renderSvg', () => {
     expect(await renderSvg(MINI('x', 'bioc:fill="javascript"'))).not.toContain('javascript');
   });
 
+  test('a task shows its type marker, and its name moves below it rather than touch it', async () => {
+    const typed = (tag: string, name: string) => MINI(name).replace('<task id="T"', `<${tag} id="T"`);
+    const own = (svg: string): string => groups(svg).get('T')!.inner.split('</g>')[0]!;
+    const plain = own(await renderSvg(MINI('Plan')));
+    const user = own(await renderSvg(typed('userTask', 'Plan')));
+    expect(plain).not.toContain('<circle');
+    expect(user).toContain('<circle cx="16" cy="11" r="4"');
+    for (const tag of ['manualTask', 'sendTask', 'receiveTask', 'serviceTask', 'scriptTask', 'businessRuleTask']) {
+      const inner = own(await renderSvg(typed(tag, 'Plan')));
+      expect(inner.split('<text')[0]!.length).toBeGreaterThan(plain.split('<text')[0]!.length);
+    }
+    // Four lines in an 80-high box would start above the marker's bottom: they start at it.
+    const long = own(await renderSvg(typed('userTask', 'Review the order of the customer carefully again')));
+    const firstBaseline = Number(long.match(/<tspan x="[^"]*" y="([^"]*)"/)![1]);
+    expect(firstBaseline - 12 * 0.9).toBeGreaterThanOrEqual(22 - 0.01);
+  });
+
+  test('a black-box pool writes its name across its middle; a band title keeps its words whole', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="d" targetNamespace="t">
+  <collaboration id="C"><participant id="Box" name="Suppliers"/><participant id="Main" name="Customerservicedepartment" processRef="P"/></collaboration>
+  <process id="P"><task id="T" name="x"/></process>
+  <bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="PL" bpmnElement="C">
+    <bpmndi:BPMNShape id="Box_di" bpmnElement="Box" isHorizontal="true"><dc:Bounds x="0" y="0" width="600" height="60"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Main_di" bpmnElement="Main" isHorizontal="true"><dc:Bounds x="0" y="100" width="600" height="80"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="T_di" bpmnElement="T"><dc:Bounds x="100" y="110" width="100" height="60"/></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</definitions>`;
+    const svg = await renderSvg(xml);
+    const box = groups(svg).get('Box')!.inner.split('</g>')[0]!;
+    expect(box).not.toContain('rotate(-90)');
+    expect(box).not.toContain('<path');
+    expect(box).toContain('<tspan x="300" ');
+    expect(box.match(/<tspan /g)!.length).toBe(1);
+    const main = groups(svg).get('Main')!.inner.split('</g>')[0]!;
+    expect(main).toContain('rotate(-90)');
+    // An 80-high band cannot hold the word, and it stays whole rather than being cut.
+    expect(main).toContain('>Customerservicedepartment</tspan>');
+  });
+
+  test('an external label widens rather than wrap into more lines than its DI box holds', async () => {
+    const xml = MINI('Is the spare part needed?').replace(
+      '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="10" y="72" width="36" height="36"/></bpmndi:BPMNShape>',
+      '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="10" y="72" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="0" y="50" width="90" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>',
+    ).replace('<startEvent id="S">', '<startEvent id="S" name="Is the spare part needed?">');
+    // The event's label box holds one line: its text stays on one line. (The flow, with the same
+    // name and no DI label, keeps bpmn-js's two-line default box and wraps.)
+    expect(await renderSvg(xml)).toContain('>Is the spare part needed?</tspan>');
+  });
+
   test('tint (#669): replaces fill and stroke by the file\'s id, keeps the label, adds an escaped badge', async () => {
     const plain = await renderSvg(MINI('Review'));
     const tinted = await renderSvg(MINI('Review'), { tint: { T: { fill: '#C42152', stroke: '#C42152', badge: '2.1 d · <34%>' } } });

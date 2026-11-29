@@ -136,6 +136,7 @@ steps offer their fields on the selected element, with the same validation as an
 | Interrupting error boundary event on a task or an embedded sub-process | Routes, «Error probability»: the share of the activity's completions that leave through it; Routes lists every error boundary event of the process | `errorProbability` |
 | Timer boundary event on an embedded sub-process | Times: its processing time is the deadline, from the moment a case enters the sub-process | `processingTime` |
 | Message start, message end, none or message intermediate throw event | Arrivals for the message start; a message end takes what any end event takes (its fixed cost), and a throw event takes no parameter | — |
+| Message intermediate catch event on its own, with one way in and one way out | Times: its processing time is how long the other party takes to send the message, with no resource | `processingTime` |
 
 Each iteration of a loop and each instance of a multi-instance task counts as one instance in the
 Process elements table. Bizagi Modeler does not simulate multi-instance tasks, and none of these

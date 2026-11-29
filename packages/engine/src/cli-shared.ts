@@ -38,6 +38,7 @@ import type { BaseTimeUnit } from './format.js';
 import { messages, type Locale } from './messages/index.js';
 import { isLilaPath } from './project-fs/paths.js';
 import {
+  calledModelsOf,
   findLilaScenario,
   lilaScenarioPath,
   lilaScenarioReader,
@@ -189,7 +190,12 @@ export async function validatedModelOf(
   locale: Locale = 'en',
   scenarios: readonly TargetingScenario[] = [],
 ): Promise<ValidatedModel> {
-  const model = await validateBpmnModel(source.xml, { locale, scenarios: targetScenarios(source.lila, scenarios) });
+  const model = await validateBpmnModel(source.xml, {
+    locale,
+    scenarios: targetScenarios(source.lila, scenarios),
+    // R-PLAN-6: the other processes of the project, for the call activities that run them.
+    called: calledModelsOf(source.lila),
+  });
   return {
     path: source.path,
     ir: model.ir,

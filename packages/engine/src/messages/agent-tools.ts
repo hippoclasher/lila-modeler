@@ -80,6 +80,8 @@ export interface AgentToolMessages {
   manageScenarioExtended: (entry: string, children: string) => string;
   manageScenarioNameTaken: (name: string, other: string) => string;
   manageBaseScenarioNote: (entry: string) => string;
+  /** R-PLAN-6: the last scenario of a process another process runs in place went; `callers` joined. */
+  manageCalledWithoutScenarioNote: (slug: string, callers: string) => string;
   manageNoChange: () => string;
   processRenamed: (dryRun: boolean, slug: string, before: string, after: string, file: string) => string;
   processDeleted: (dryRun: boolean, slug: string, name: string, file: string, scenarios: number, runs: number) => string;
@@ -227,11 +229,13 @@ const en: AgentToolMessages = {
     `process ${slug} is the target of call activities in other processes: ${callers}. Point them at another process first. Nothing was written.`,
   manageOneProcessLeft: (name, slug) =>
     `"${name}" is now the only process: the project is written as a version 1 archive, where its process takes the project's name and the slug ${slug}.`,
-  manageLastScenario: (entry, slug) => `${entry} is the only scenario of process ${slug}, and a process keeps at least one. Nothing was written.`,
+  manageLastScenario: (entry, slug) => `${entry} is the only scenario of process ${slug}, and a process keeps at least one unless another process runs it in place (a call activity with lila:expand). Nothing was written.`,
   manageScenarioExtended: (entry, children) =>
     `other scenarios extend ${entry}: ${children}. Delete them first or change their extends. Nothing was written.`,
   manageScenarioNameTaken: (name, other) =>
     `the scenario ${other} of this process already goes by "${name}", so the name would no longer find one scenario. Nothing was written.`,
+  manageCalledWithoutScenarioNote: (slug, callers) =>
+    `${slug} has no scenario now: it runs in place of ${callers}, whose scenarios give its parameters (R-PLAN-6).`,
   manageBaseScenarioNote: (entry) =>
     `${entry} is gone: edit_process (lila process edit) stores the durations, resources and branch probabilities it is given in that scenario, so it can no longer take them.`,
   manageNoChange: () => 'Nothing changes: it already has that name. Nothing was written.',
@@ -394,11 +398,13 @@ const es: AgentToolMessages = {
     `el proceso ${slug} es el destino de actividades de llamada de otros procesos: ${callers}. Apúntalas a otro proceso antes. No se escribió nada.`,
   manageOneProcessLeft: (name, slug) =>
     `"${name}" queda como único proceso: el proyecto se escribe como un archivo de versión 1, donde su proceso toma el nombre del proyecto y el slug ${slug}.`,
-  manageLastScenario: (entry, slug) => `${entry} es el único escenario del proceso ${slug}, y un proceso conserva al menos uno. No se escribió nada.`,
+  manageLastScenario: (entry, slug) => `${entry} es el único escenario del proceso ${slug}, y un proceso conserva al menos uno salvo que otro proceso lo ejecute en su lugar (una call activity con lila:expand). No se escribió nada.`,
   manageScenarioExtended: (entry, children) =>
     `otros escenarios heredan de ${entry}: ${children}. Bórralos antes o cambia su extends. No se escribió nada.`,
   manageScenarioNameTaken: (name, other) =>
     `el escenario ${other} de este proceso ya se llama "${name}", así que el nombre dejaría de encontrar un solo escenario. No se escribió nada.`,
+  manageCalledWithoutScenarioNote: (slug, callers) =>
+    `${slug} ya no tiene escenario: se ejecuta en lugar de ${callers}, cuyos escenarios dan sus parámetros (R-PLAN-6).`,
   manageBaseScenarioNote: (entry) =>
     `${entry} ya no está: edit_process (lila process edit) guarda en ese escenario las duraciones, los recursos y las probabilidades de rama que recibe, así que ya no podrá recibirlos.`,
   manageNoChange: () => 'No cambia nada: ya tiene ese nombre. No se escribió nada.',

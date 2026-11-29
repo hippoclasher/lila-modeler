@@ -136,6 +136,7 @@ ofrecen sus campos en el elemento seleccionado, con la misma validación que cua
 | Evento de error adjunto interruptor en una tarea o un subproceso embebido | Rutas, «Probabilidad de error»: la parte de las finalizaciones de la actividad que salen por él; Rutas lista todos los eventos de error adjuntos del proceso | `errorProbability` |
 | Evento temporizador adjunto a un subproceso embebido | Tiempos: su tiempo de procesamiento es el plazo, desde que un caso entra en el subproceso | `processingTime` |
 | Inicio de mensaje, fin de mensaje, evento intermedio de lanzamiento sin tipo o de mensaje | Llegadas para el inicio de mensaje; un fin de mensaje lleva lo mismo que cualquier fin (su costo fijo), y un evento de lanzamiento no lleva parámetros | — |
+| Evento intermedio de captura de mensaje suelto, con una entrada y una salida | Tiempos: su tiempo de proceso es lo que tarda la otra parte en enviar el mensaje, sin recurso | `processingTime` |
 
 Cada iteración de un bucle y cada instancia de una tarea multi-instancia cuenta como una instancia
 en la tabla Process elements. Bizagi Modeler no simula tareas multi-instancia, y ninguno de estos

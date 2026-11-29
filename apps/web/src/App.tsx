@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { failStartup, finishStartup, setStartupLocale } from './startup';
-import { parseBpmn, readAnnotations, readTextNotes, validateBpmnModel, type ValidatedBpmnModel } from '@lila-modeler/engine/bpmn';
+import { calledModels, inPlaceCallers, parseBpmn, readAnnotations, readTextNotes, validateBpmnModel, type ValidatedBpmnModel } from '@lila-modeler/engine/bpmn';
 import { buildProcessDocument, DOCX_MIME_TYPE, toDocx, toHtml } from '@lila-modeler/engine/process-document';
 import { resolveExtends, resolveScenarioPath, type ResolvedScenario } from '@lila-modeler/engine/schema';
 import { compare } from '@lila-modeler/engine';
@@ -900,6 +900,20 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
     resolver?.(acepta);
   }
 
+  /**
+   * R-PLAN-6: the other processes of the project, by BPMN process id, for the call activities of
+   * the process on the canvas that run the process they call.
+   */
+  /**
+   * R-PLAN-6: the process on the canvas was stored without scenarios (one another process runs in
+   * place takes its parameters from the caller). The default AS-IS the panel shows for it is written
+   * back only once it is edited.
+   */
+  const sinEscenariosGuardados = useRef(false);
+  const llamados = useMemo(() => calledModels(procesos.filter((_, i) => i !== activo).map((p) => p.model.xml), processIds), [procesos, activo]);
+  const llamadosRef = useRef(llamados);
+  llamadosRef.current = llamados;
+
   /** The process on the canvas as it is now: the exported XML plus its scenarios and runs. */
   async function procesoActual(): Promise<ProcessDocument> {
     if (modelador === null) throw new Error(S.app.errorModeladorNoListo);
@@ -917,9 +931,14 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
     // folder) the day it grows it takes a free one, never the folder of a process deleted before
     // (QA of #511).
     const propio = yo !== undefined && (procesos.length > 1 || slugsEnDisco.current.has(yo.slug) || !slugsOcupados().includes(yo.slug));
+    // R-PLAN-6: a process stored without scenarios stays so while the default shown for it is untouched.
+    const propios = processIds(xml);
+    const sinTocar = sinEscenariosGuardados.current && runs.length === 0
+      && procesos.some((p, i) => i !== activo && inPlaceCallers(p.model.xml, propios).length > 0)
+      && JSON.stringify(escenarios) === JSON.stringify(defaultScenarios(parsed.ir));
     return { slug: propio ? yo.slug : processSlug(yo?.name ?? projectName, slugsOcupados()), name: yo?.name ?? projectName,
       model: { id: parsed.ir.id, name: archivo, xml, revision: atRevision },
-      scenarios: escenarios, scenarioRevisions, runs };
+      scenarios: sinTocar ? {} : escenarios, scenarioRevisions: sinTocar ? {} : scenarioRevisions, runs };
   }
   async function snapshot(): Promise<ProjectDocument> {
     return (await snapshotConRevision()).doc;
@@ -1022,6 +1041,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
     // «Nuevo», en vez de dejar el pie con un «escenario desconocido» que el usuario no provocó.
     // #581: bases first, each followed by what extends it — the engine stores them by file name.
     const scenarios = Object.keys(doc.scenarios).length === 0 ? defaultScenarios(parsed.ir) : ordenarEscenarios(doc.scenarios);
+    sinEscenariosGuardados.current = Object.keys(doc.scenarios).length === 0;
     setComparacion(null); setFallaComparar(null); origenDuplicado.current.clear();
     setEscenarios(scenarios); setScenarioRevisions({ ...doc.scenarioRevisions }); setRuns([...doc.runs]);
     const first = Object.keys(scenarios)[0] ?? 'as-is.scenario.json';
@@ -1047,6 +1067,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
     revisionRef.current = destino.model.revision; setRevision(destino.model.revision);
     setProcesoId(destino.model.id); setArchivo(destino.model.name);
     const scenarios = Object.keys(destino.scenarios).length === 0 ? defaultScenarios(parsed.ir) : ordenarEscenarios(destino.scenarios);
+    sinEscenariosGuardados.current = Object.keys(destino.scenarios).length === 0;
     setComparacion(null); setFallaComparar(null);
     setEscenarios(scenarios); setScenarioRevisions({ ...destino.scenarioRevisions }); setRuns([...destino.runs]);
     const first = Object.keys(scenarios)[0] ?? 'as-is.scenario.json';
@@ -1619,7 +1640,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
       // invalid model: its `ir` is the same one `parseBpmn` returns (#455).
       // #546: the process the scenarios target is the one shown and run, wherever its pool is.
       const scenarios = Object.values(escenariosVivos.current);
-      void modelador.exportar().then((xml) => validateBpmnModel(xml, { locale, scenarios })).then((informe) => {
+      void modelador.exportar().then((xml) => validateBpmnModel(xml, { locale, scenarios, called: llamadosRef.current })).then((informe) => {
         if (!vivo) return;
         setIr(informe.ir); setOtrosProcesos(informe.elsewhere);
         // Unsupported elements never enter the IR, so the panel cannot read their name from it:
@@ -2244,7 +2265,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
       // keeps the language it was produced in (its warnings are data, not text that is repainted).
       // A scenario lives (or will after «Save As») next to the project's `model.bpmn`, also for a
       // loose `ventas.bpmn` (#610); one that names the loose file itself (a CLI-style folder) runs too.
-      const { ir, scenario, warnings } = await prepareSimulation(xml, objetivo, escenarios, modelosDeEscenarios, { locale });
+      const { ir, scenario, warnings } = await prepareSimulation(xml, objetivo, escenarios, modelosDeEscenarios, { locale, called: llamadosRef.current });
       if (control.signal.aborted || enVuelo.current !== control) return;
       const { result: rawResult, logSample, cycleTimes } = await runInWorker(ir, scenario, {
         locale,
@@ -2407,7 +2428,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
       const [xml, svg] = await Promise.all([modelador.exportar(), modelador.exportarSvg({ papel: true })]);
       const [{ ir: modelo, subprocesses, lanes, nodeLanes, laneParents, pool, poolName, types }, annotations, textNotes, png] = await Promise.all([
         // #546: the process the run and the scenarios target, the one Run simulates.
-        parseBpmn(xml, { scenarios: [run?.inputs.scenario, ...Object.values(escenarios)] }),
+        parseBpmn(xml, { scenarios: [run?.inputs.scenario, ...Object.values(escenarios)], called: llamadosRef.current }),
         // A file bpmn-moddle cannot rewrite still gets its document, without the descriptions.
         readAnnotations(xml).catch(() => ({})),
         // #645: the text annotations, listed in the prose too.
@@ -2416,7 +2437,7 @@ export function App({ store, bpmnFilesEnabled = true }: { store: ProjectStore; b
       ]);
       const escenario = run !== undefined
         ? { scenario: run.inputs.scenario as unknown as ResolvedScenario, result: run.result }
-        : await prepareSimulation(xml, escenarioId, escenarios, modelosDeEscenarios, { locale }).then(({ scenario }) => ({ scenario }), () => ({}));
+        : await prepareSimulation(xml, escenarioId, escenarios, modelosDeEscenarios, { locale, called: llamadosRef.current }).then(({ scenario }) => ({ scenario }), () => ({}));
       const hoy = new Date();
       const date = [hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
       // #460: the run's charts, rasterised like the diagram; no run, no charts.

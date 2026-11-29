@@ -34,7 +34,7 @@ import {
 } from '../project/index.js';
 import { readBpmnArgument, withDiagram } from './agent-tools.js';
 import { pruneScenarios, scenarioErrors, type ScenarioRemoval } from './edit.js';
-import { lilaWritten, openLilaProcess, writeLilaProject, type LilaProcess } from './input.js';
+import { calledModelsOf, lilaWritten, openLilaProcess, writeLilaProject, type LilaProcess } from './input.js';
 import { BASE_SCENARIO, existing } from './outline.js';
 import { isLilaPath } from './paths.js';
 
@@ -127,6 +127,8 @@ function idsOf(ir: ProcessIR): Map<string, string> {
   }
   for (const id of Object.keys(ir.flows)) ids.set(id, 'flow');
   for (const [irId, original] of Object.entries(ir.source.originalIds)) if (!ids.has(original)) ids.set(original, ids.get(irId) ?? '');
+  // R-PLAN-6: an element of a process called at several places keeps its entry under its own id.
+  for (const [qualified, base] of Object.entries(ir.source.qualifiedIds ?? {})) if (!ids.has(base)) ids.set(base, ids.get(qualified) ?? '');
   return ids;
 }
 
@@ -170,7 +172,12 @@ export async function putLilaProcessBpmn(request: PutLilaProcessBpmnRequest): Pr
   let report: ValidatedBpmnModel;
   try {
     // #546: a replaced model is read as the process its scenarios target, the one that will run.
-    report = await validateBpmnModel(source.xml, { locale, scenarios: current === undefined ? [] : Object.values(current.scenarios) });
+    report = await validateBpmnModel(source.xml, {
+      locale,
+      scenarios: current === undefined ? [] : Object.values(current.scenarios),
+      // R-PLAN-6: the project's other processes, for the call activities that run them.
+      called: calledModelsOf(current === undefined ? undefined : opened),
+    });
   } catch (error) {
     throw new Error(T.createModelUnparsable(error instanceof Error ? error.message : String(error)));
   }
@@ -216,7 +223,7 @@ export async function putLilaProcessBpmn(request: PutLilaProcessBpmnRequest): Pr
     // What the old model had that the new one does not (or has as something else) leaves the scenarios.
     let before: ProcessIR | undefined;
     try {
-      before = (await parseBpmn(current.model.xml, { scenarios: Object.values(current.scenarios) })).ir;
+      before = (await parseBpmn(current.model.xml, { scenarios: Object.values(current.scenarios), called: calledModelsOf(opened) })).ir;
     } catch {
       before = undefined; // a stored model that cannot be read: nothing to compare against
     }

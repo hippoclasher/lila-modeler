@@ -14,6 +14,8 @@ export interface ValidateBpmnXmlOptions {
   locale?: Locale | undefined;
   /** #546: the scenarios of the process document; see `ParseBpmnOptions.scenarios`. */
   scenarios?: ParseBpmnOptions['scenarios'];
+  /** R-PLAN-6: the processes a marked call activity may call; see `ParseBpmnOptions.called`. */
+  called?: ParseBpmnOptions['called'];
 }
 
 export interface ValidateBpmnReport {
@@ -37,12 +39,13 @@ export async function validateBpmnModel(
   xml: string,
   options: ValidateBpmnXmlOptions = {},
 ): Promise<ValidatedBpmnModel> {
-  const { ir, ignoredProcessIds, unsupported, messageFlowCount, conditionFlowIds, elsewhere } =
-    await parseBpmn(xml, { scenarios: options.scenarios });
+  const { ir, ignoredProcessIds, unsupported, messageFlowCount, conditionFlowIds, elsewhere, callProblems } =
+    await parseBpmn(xml, { scenarios: options.scenarios, called: options.called });
   const validation = validate(ir, {
     unsupported,
     messageFlowCount,
     conditionFlowIds,
+    callProblems,
     locale: options.locale,
   });
   return { ir, ignoredProcessIds, errors: validation.errors, warnings: validation.warnings, elsewhere: elsewhere ?? {} };

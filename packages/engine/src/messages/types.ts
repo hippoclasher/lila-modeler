@@ -20,6 +20,10 @@ export interface OuterCodeMessages {
   /** R-NOSOP-1: `{id} ({qname})` or `{id} ({qname}, "{name}")` plus the construction. */
   'E-NOSOP': (id: string, qname: string, name: string, construction: string) => string;
   'E-PARSE-INCOMPLETO': (id: string, notice: string) => string;
+  /** R-PLAN-6: a call activity marked `lila:expand` that cannot run the process it calls. */
+  'E-LLAMADA/sin-proceso': (id: string, processId: string) => string;
+  'E-LLAMADA/ciclo': (id: string, processId: string) => string;
+  'E-LLAMADA/marcador': (id: string, processId: string) => string;
   'W-PARSE/otro-proceso': (id: string, processId: string, notice: string) => string;
   'W-PARSE/flujo-ausente': (id: string, notice: string) => string;
   'W-PARSE/inofensivo': (id: string, notice: string) => string;
@@ -71,6 +75,8 @@ export interface OuterCodeMessages {
   /** ADR-033 § 3, R-LOOP-2: `loop.probability: 1` on a loop marker with no `loopMaximum`. */
   'E-BUCLE-SIN-SALIDA': (path: string) => string;
   'E-SIN-PARADA': (path: string) => string;
+  'E-FASES-LLEGADA/sin-base': (path: string) => string;
+  'E-FASES-LLEGADA/orden': (path: string) => string;
   'W-SIN-SEED': (path: string) => string;
   'W-ELEMENTO-SIN-PARAMETROS': (path: string) => string;
   'W-COND-INALCANZABLE': (path: string, flowId: string, gatewayId: string) => string;

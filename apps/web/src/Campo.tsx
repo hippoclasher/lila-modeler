@@ -379,7 +379,7 @@ export function Propiedades({
             <Campo
               esquema={sub}
               ruta={[...ruta, clave]}
-              etiqueta={S.escenario.campos[clave] ?? clave}
+              etiqueta={etiquetaDe(S, ruta, clave)}
               requerido={requeridos.has(clave)}
               ctx={ctx}
             />
@@ -390,6 +390,15 @@ export function Propiedades({
         ))}
     </>
   );
+}
+
+/** The label of a field; inside an arrival phase (R-ARR-12) `from` is the phase's start, not a clock time. */
+function etiquetaDe(S: ReturnType<typeof useStrings>, ruta: Ruta, clave: string): string {
+  if (ruta.at(-2) === 'arrivalPhases') {
+    const propia = S.escenario.campos[`arrivalPhases.${clave}`];
+    if (propia !== undefined) return propia;
+  }
+  return S.escenario.campos[clave] ?? clave;
 }
 
 /**
@@ -403,6 +412,11 @@ function ayudaDe(
   ruta: Ruta,
   clave: string,
 ): string | undefined {
+  // R-ARR-12: inside an arrival phase `from` and `interTriggerTimer` say something of their own.
+  if (ruta.at(-2) === 'arrivalPhases') {
+    const propia = S.escenario.ayudas[`arrivalPhases.${clave}`];
+    if (propia !== undefined) return propia;
+  }
   if (ruta.at(-2) === 'conditions') {
     const propia = S.escenario.ayudas[`conditions.${clave}`];
     if (propia !== undefined) return propia;

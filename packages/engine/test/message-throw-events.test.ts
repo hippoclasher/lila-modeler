@@ -335,6 +335,8 @@ describe('determinism (R-DET-6) — same seed, same bytes through `lila run --js
 
 describe('signal and escalation stay out of the profile (#639)', () => {
   test('every signal and escalation start, throw and end, and the other message uses, give `E-NOSOP`', async () => {
+    // Catch_Message has two outgoing flows: on its own with one in and one out it would be a wait
+    // (R-MSG-3), so the second flow keeps it among the message uses that stay out.
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D" targetNamespace="urn:lila:test">
   <bpmn:process id="Process_Out" isExecutable="true">
@@ -354,6 +356,7 @@ describe('signal and escalation stay out of the profile (#639)', () => {
     <bpmn:sequenceFlow id="F5" sourceRef="Throw_Twice" targetRef="Catch_Message" />
     <bpmn:intermediateCatchEvent id="Catch_Message"><bpmn:messageEventDefinition id="M3" /></bpmn:intermediateCatchEvent>
     <bpmn:sequenceFlow id="F6" sourceRef="Catch_Message" targetRef="End_Signal" />
+    <bpmn:sequenceFlow id="F6b" sourceRef="Catch_Message" targetRef="End" />
     <bpmn:endEvent id="End_Signal"><bpmn:signalEventDefinition id="S4" /></bpmn:endEvent>
     <bpmn:endEvent id="End_Escalation"><bpmn:escalationEventDefinition id="E3" /></bpmn:endEvent>
     <bpmn:endEvent id="End_Message_Terminate"><bpmn:messageEventDefinition id="M4" /><bpmn:terminateEventDefinition id="T1" /></bpmn:endEvent>

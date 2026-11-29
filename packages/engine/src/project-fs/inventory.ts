@@ -18,7 +18,7 @@ import { isCurrentRun, type StoredRun } from '../project/index.js';
 import type { ProjectProblem, ScenarioDocument } from '../project/index.js';
 import { checkScenario, type LilaTarget } from './agent-tools.js';
 import { attributeDefinitionsOf } from './attributes.js';
-import { findLilaScenario, lilaScenarioPath, lilaScenarioReader, openLilaProcess, openLilaProject, type LilaProcess } from './input.js';
+import { findLilaScenario, lilaScenarioPath, lilaScenarioReader, openLilaProcess, openLilaProject, type LilaProcess, calledModelsOf } from './input.js';
 
 export interface LilaScenarioSummary {
   /** The entry name, `as-is.scenario.json`. */
@@ -91,7 +91,7 @@ function runSummary(lila: LilaProcess, run: StoredRun): LilaRunSummary {
 async function elementCount(lila: LilaProcess): Promise<number | null> {
   try {
     // #546: the process its scenarios target, the one that runs.
-    const { ir } = await parseBpmn(lila.process.model.xml, { scenarios: Object.values(lila.process.scenarios) });
+    const { ir } = await parseBpmn(lila.process.model.xml, { scenarios: Object.values(lila.process.scenarios), called: calledModelsOf(lila) });
     return Object.keys(ir.nodes).length;
   } catch {
     return null;

@@ -21,6 +21,7 @@ import { messages, type Locale } from '../messages/index.js';
 import {
   decodeLila,
   processesOf,
+  processIds,
   processSlug,
   ProjectFormatError,
   withProcesses,
@@ -28,6 +29,7 @@ import {
   type ProjectDocument,
   type ScenarioDocument,
 } from '../project/index.js';
+import { calledModels } from '../bpmn/expand-calls.js';
 import { writeLilaFile } from './lilaFile.js';
 import { ProjectIOError } from './projectIO.js';
 
@@ -352,4 +354,15 @@ export async function writeLilaScenario(
     };
   });
   return writeLilaProject(input, withProcesses(input.document, processes), locale);
+}
+
+/**
+ * R-PLAN-6: the models a call activity of `lila`'s process may run in place, by BPMN process id:
+ * every other process of the project. `undefined` without a `.lila` (a call activity of a bare
+ * `.bpmn` stays a task, R-PLAN-4).
+ */
+export function calledModelsOf(lila: Pick<LilaProcess, 'document' | 'process'> | undefined): Map<string, string> | undefined {
+  if (lila === undefined) return undefined;
+  const others = processesOf(lila.document).filter((p) => p.slug !== lila.process.slug).map((p) => p.model.xml);
+  return calledModels(others, processIds);
 }

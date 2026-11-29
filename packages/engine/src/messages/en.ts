@@ -228,6 +228,12 @@ export const en: Catalog = {
       `${name === '' ? `${id} (${qname})` : `${id} (${qname}, "${name}")`}: ${construction} not supported by the simulator.`,
     'E-PARSE-INCOMPLETO': (id, notice) =>
       `${id}: the XML reader discarded model content, which was left incomplete: ${notice}.`,
+    'E-LLAMADA/sin-proceso': (id, processId) =>
+      `${id}: the call activity is marked to run the process it calls, but no other process of the project is ${processId === '' ? '(no calledElement)' : processId}.`,
+    'E-LLAMADA/ciclo': (id, processId) =>
+      `${id}: the call activity runs ${processId}, which is already running further up the same chain of calls; a process cannot call itself.`,
+    'E-LLAMADA/marcador': (id, processId) =>
+      `${id}: a call activity that runs ${processId} in place cannot carry a loop or multi-instance marker.`,
     'W-PARSE/otro-proceso': (id, processId, notice) =>
       `${id}: XML reader notice in ${processId}, another process of the file that Lila does not simulate: ${notice}.`,
     'W-PARSE/flujo-ausente': (id, notice) =>
@@ -279,6 +285,10 @@ export const en: Catalog = {
       `the probabilities of the XOR add up to 0; there is no possible route (${path}).`,
     'E-BUCLE-SIN-SALIDA': (path) =>
       `a loop with probability 1 and no loopMaximum never ends (${path}).`,
+    'E-FASES-LLEGADA/sin-base': (path) =>
+      `arrival phases need the start's own time between arrivals, which applies before the first phase (${path}).`,
+    'E-FASES-LLEGADA/orden': (path) =>
+      `each arrival phase must begin after the one before it (${path}).`,
     'E-SIN-PARADA': (path) =>
       `a stopping condition is missing; declare the run duration or a maximum number of arrivals (${path}).`,
     'W-SIN-SEED': (path) =>

@@ -39,7 +39,7 @@ import { isCurrentRun, type StoredRun } from '../project/index.js';
 import { parseScenario, resolveExtends, schemaIssueLines, type ResolvedScenario } from '../scenario.js';
 import { percentilesSheet, resourceNamesOf, scenarioSheets } from '../xlsx-report.js';
 import { workbook } from '../xlsx.js';
-import { findLilaScenario, lilaScenarioPath, lilaScenarioReader, openLilaProcess, type LilaProcess } from './input.js';
+import { findLilaScenario, lilaScenarioPath, lilaScenarioReader, openLilaProcess, type LilaProcess, calledModelsOf } from './input.js';
 import { isLilaPath } from './paths.js';
 
 export interface ExportSource {
@@ -151,7 +151,7 @@ function shortWait(seconds: number): string {
 async function overlayTint(lila: LilaProcess, run: StoredRun, overlay: DiagramOverlay, locale: Locale): Promise<Record<string, SvgTint>> {
   const C = messages(locale).cli;
   // #546: the process that run simulated, chosen as the app chose it.
-  const { ir } = await parseBpmn(run.inputs.xml, { scenarios: [run.inputs.scenario, ...Object.values(lila.process.scenarios)] });
+  const { ir } = await parseBpmn(run.inputs.xml, { scenarios: [run.inputs.scenario, ...Object.values(lila.process.scenarios)], called: calledModelsOf(lila) });
   const result = run.result as RunResult;
   // Result keys are IR ids; the drawing is keyed by the ids written in the file.
   const fileId = (id: string): string => (Object.hasOwn(ir.source.originalIds, id) ? ir.source.originalIds[id]! : id);
@@ -370,7 +370,7 @@ export async function exportResults(
   const lila = await openLila(source);
   const run = selectRun(lila, source, false, locale)!;
   // #546: the process that run simulated, chosen as the app chose it.
-  const { ir } = await parseBpmn(run.inputs.xml, { scenarios: [run.inputs.scenario, ...Object.values(lila.process.scenarios)] });
+  const { ir } = await parseBpmn(run.inputs.xml, { scenarios: [run.inputs.scenario, ...Object.values(lila.process.scenarios)], called: calledModelsOf(lila) });
   const scenario = scenarioOfRun(lila, run, locale);
   const result = run.result as RunResult;
   const names = resourceNamesOf(scenario);

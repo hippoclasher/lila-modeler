@@ -321,7 +321,9 @@ the file was saved; `summary` says what happened in one line.
   scenario by it. The same name writes nothing.
 - **`delete_scenario`** removes a scenario with its revision and its saved runs, listed in
   `removedRuns`; `get_project` no longer lists them. The last scenario of a process cannot be
-  deleted, and neither can one that other scenarios extend: the refusal lists them. Deleting
+  deleted, unless another process runs it in place (a call activity with `lila:expand`, R-PLAN-6),
+  whose scenarios give its parameters; `notes` then names those call activities. Neither can one
+  that other scenarios extend: the refusal lists them. Deleting
   `as-is.scenario.json` is allowed, but `edit_process` stores the durations, resources and branch
   probabilities it is given there, so `notes` warns that it no longer can.
 

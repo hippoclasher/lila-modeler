@@ -75,8 +75,10 @@ definida; todo lo demás cae en la sección 3 de este documento.
 | `bpmn:boundaryEvent` interruptor, con un único `errorEventDefinition`, adjunto a una tarea o a un subproceso embebido con flujo de entrada y de salida, y con flujo de salida | `errorBoundary` con `attachedTo` | una fracción de las terminaciones del host sale por él (§9.3, R-ERR-1…5) |
 | `bpmn:eventBasedGateway` exclusivo y que no instancia, con cada flujo de salida hacia un evento de rama | `eventGateway` | corre sus ramas; el primer retardo que vence se lleva el token (§9.1) |
 | `bpmn:intermediateCatchEvent` con `timerEventDefinition` o `messageEventDefinition`, como rama de ese gateway | `timer` | espera con el tiempo propio de la rama, sin recurso (§9.1) |
+| `bpmn:intermediateCatchEvent` con un único `messageEventDefinition` suelto, con un flujo de entrada y uno de salida | `timer` | espera con su propio tiempo, sin recurso (§9.2, R-MSG-3) |
 | `bpmn:task` y todas sus variantes (`userTask`, `serviceTask`, `sendTask`, `receiveTask`, `manualTask`, `scriptTask`, `businessRuleTask`) | `task` | trabajo con duración y recursos (§11) |
 | `bpmn:callActivity` | `task` | tarea con tiempo global (§4) |
+| `bpmn:callActivity` con `lila:expand="true"` que llama a otro proceso del mismo `.lila` | — | ese proceso corre en su lugar, aplanado como un subproceso embebido (§4, R-PLAN-6) |
 | `bpmn:task` (cualquier variante) o `bpmn:callActivity` con `standardLoopCharacteristics` | `task` con `loop` | se repite según el `loop` del escenario (§4.1, R-LOOP-1) |
 | `multiInstanceLoopCharacteristics` en una tarea o call activity, con `isSequential` ausente, `"false"`, `"0"`, `"true"` o `"1"` | `task` con `multiInstance` | `N` instancias por entrada, todas a la vez o una tras otra (§4.2, R-MI-1…6) |
 | `bpmn:subProcess` embebido (`triggeredByEvent="false"`, sin marcadores) | — | aplanado (§4) |
@@ -146,7 +148,7 @@ fallo silencioso. El texto sigue el estilo de Bizagi (“no soportado por el sim
 | Construcción detectada | `id` | `{construction}` (`en`) | `{construcción}` (`es`) |
 |---|---|---|---|
 | `bpmn:boundaryEvent` que no sea un temporizador (interrumpa o no) ni un evento de error interruptor adjunto a una tarea o a un subproceso embebido con flujo de salida: de mensaje/señal/…, de error no interruptor, sobre un subproceso sin flujo de entrada o sin flujo de salida, o sin flujo de salida | `boundaryEvent` | `event attached to an activity (boundary event)` | `evento adjunto a actividad (boundary event)` |
-| `messageEventDefinition` en un evento intermedio de captura que no sea un evento de rama de un event-based gateway soportado (§9.1); con ese único disparador, un evento de inicio, de fin o intermedio de lanzamiento está en el perfil (§9.2) | `messageEvent` | `message event` | `evento de mensaje` |
+| `messageEventDefinition` en un evento intermedio de captura que no sea un evento de rama de un event-based gateway soportado (§9.1) ni un evento de captura suelto con un flujo de entrada y uno de salida (R-MSG-3); con ese único disparador, un evento de inicio, de fin o intermedio de lanzamiento está en el perfil (§9.2) | `messageEvent` | `message event` | `evento de mensaje` |
 | `signalEventDefinition` | `signalEvent` | `signal event` | `evento de señal` |
 | `linkEventDefinition` | `linkEvent` | `link event` | `evento de enlace` |
 | `errorEventDefinition` | `errorEvent` | `error event` | `evento de error` |
@@ -318,10 +320,28 @@ fallo silencioso. El texto sigue el estilo de Bizagi (“no soportado por el sim
 - **R-PLAN-4 — Call activity = tarea con tiempo global.** Un `bpmn:callActivity` se traduce a
   `task` y **no** se expande el proceso llamado, aunque esté en el archivo. Su duración es su
   `processingTime` y puede tener recursos y `fixedCost` como cualquier tarea. Es la regla de Bizagi
-  para subprocesos reusables. *(prueba: LILA-019)*
+  para subprocesos reusables, y vale para toda call activity que R-PLAN-6 no expande.
+  *(prueba: LILA-019)*
 - **R-PLAN-5 — El aplanado no cambia los números.** Un proceso con subproceso embebido y el mismo
   proceso aplanado a mano producen el mismo `RunResult` salvo los ids de los nodos internos.
   *(prueba: LILA-019)*
+- **R-PLAN-6 — Una call activity puede ejecutar el proceso al que llama.** Un `bpmn:callActivity`
+  marcado con `lila:expand="true"` (`BPMN_EXTENSION.md`) cuyo `calledElement` es el id de proceso
+  BPMN de otro proceso del mismo `.lila` ejecuta ese proceso en su lugar: se lee como un subproceso
+  embebido con el id y el nombre de la call activity y los elementos de flujo del proceso llamado
+  (sin sus carriles), y se aplana como tal (R-PLAN-1 a R-PLAN-3). Un proceso llamado una vez da por
+  eso el mismo `RunResult` que el mismo proceso dibujado embebido con los mismos ids (R-PLAN-5). Los
+  elementos conservan sus ids, salvo cuando el mismo proceso se expande en más de una call activity
+  de la corrida o uno de sus ids ya está ocupado en ella: entonces cada id de esa copia se califica
+  como `<idDeLaCallActivity>__<id>` (`ir.source.qualifiedIds` da el original), también en los
+  resultados y en el event log. Un escenario da los parámetros de los elementos del proceso llamado
+  bajo sus propios ids, una vez para todas las copias; una entrada bajo un id calificado vale solo
+  para esa copia y gana a la compartida. La call activity misma no lleva ninguno
+  (`E-SUBPROC-PARAMETRO`, como un subproceso embebido). Las llamadas se anidan; un proceso que se
+  llama a sí mismo, directa o indirectamente, es `E-LLAMADA`, igual que un `calledElement` que no es
+  otro proceso del proyecto y un marcador de bucle o multi-instancia en la call activity. Sin la
+  marca, y para un `.bpmn` fuera de un `.lila`, vale R-PLAN-4.
+  *(prueba: `packages/engine/test/call-expansion.test.ts`)*
 
 ### 4.1 Marcador de bucle estándar (ADR-033)
 
@@ -780,8 +800,8 @@ hace simulable la construcción sin mensajes, señales ni bus de eventos.
   `E-NOSOP` y construcción `eventBasedGateway` (§3), y cada elemento de la rama conserva su propia
   fila del catálogo. El flujo entrante único es lo que hace que una rama sea una rama y nada más:
   solo se alcanza a través de su gateway, así que ningún token puede entrar en ella como en un
-  timer suelto. Un evento intermedio de captura de mensaje en cualquier otro sitio se queda en
-  `E-NOSOP` (§3). *(prueba: #81)*
+  timer suelto. Un evento intermedio de captura de mensaje suelto también es un retardo
+  (R-MSG-3); uno que no sea ninguna de las dos cosas se queda en `E-NOSOP` (§3). *(prueba: #81)*
 - **R-EVG-2 — Cada rama es un retardo con su propio tiempo.** El retardo de un evento de rama es
   `elements[<id del evento>].processingTime`, el mismo campo que usa un timer intermedio
   (R-EVT-1), y transcurre 24×7 salvo que el evento declare `elements[<id del evento>].calendar`
@@ -841,6 +861,16 @@ escalamiento siguen fuera del perfil (§3, #639).
 - **R-MSG-2 — Un fin de mensaje es un fin.** Un `bpmn:endEvent` con exactamente un
   `messageEventDefinition` es un `end`: consume el token (R-EVT-4) y tiene su propia entrada en
   `process.byEndEvent`. *(prueba: #698)*
+- **R-MSG-3 — Un evento de captura de mensaje suelto es una espera.** Un
+  `bpmn:intermediateCatchEvent` con exactamente un `messageEventDefinition`, exactamente un flujo
+  de entrada y exactamente uno de salida, y sin event-based gateway delante, es un nodo `timer`:
+  retiene el token `elements[id].processingTime`, 24×7 salvo que declare un `calendar`, sin
+  recurso, igual que un temporizador intermedio (R-EVT-1…3) y que la rama de mensaje de R-EVG-2.
+  El mensaje en sí no se simula: el tiempo representa lo que tarda la otra parte en enviarlo. Un
+  evento de captura al que apunta un event-based gateway lo decide solo R-EVG-1, así que un
+  gateway fuera del perfil deja fuera también a sus ramas. El mismo diagrama dibujado con este
+  evento o con un temporizador intermedio, con los mismos ids y tiempos, da resultados idénticos
+  byte a byte. *(prueba: `message-catch-event.test.ts`)*
 - **R-THR-1 — Un evento intermedio de lanzamiento es un hito.** Un `bpmn:intermediateThrowEvent`
   sin disparador, o con exactamente un `messageEventDefinition`, es un nodo `throw`. Un token que
   llega cuenta un `started` y un `completed` y sale en el mismo instante por su primer flujo de
@@ -1013,6 +1043,20 @@ nada, como en un evento de lanzamiento (R-THR-2); `W-ELEMENTO-SIN-PARAMETROS` no
   *(prueba: #727)*
 
 ---
+
+- **R-ARR-12 — Fases de llegada.** Un `start` puede declarar `arrivalPhases`, una lista de
+  `{ from, interTriggerTimer }` con `from` en segundos de reloj desde `run.start`, cada una posterior
+  a la anterior. Desde `from`, el tiempo entre llegadas se sortea de la `interTriggerTimer` de la
+  fase, hasta que empieza la siguiente; antes de la primera fase rige la `interTriggerTimer` del
+  propio elemento, que es obligatoria (`E-FASES-LLEGADA`, como también una fase que no empieza
+  después de la anterior). Un sorteo que caería en el inicio de la fase siguiente o después se
+  descarta, y la siguiente llegada se sortea otra vez desde ese inicio con la distribución de la
+  nueva fase; con tiempos exponenciales es exacto, porque no tienen memoria. Todos los sorteos
+  salen del flujo propio del start (R-DET-2), `triggerCount` cuenta juntas las llegadas de todas
+  las fases, y un calendario sigue desplazando cada llegada después (R-ARR-6). Un start sin fases
+  sortea exactamente igual que antes, así que ningún otro número cambia. Es la forma de modelar
+  un periodo de más demanda sin un segundo start: una tasa un 28 % mayor durante ocho semanas es
+  una fase que abre la ventana y otra que la cierra. *(prueba: `arrival-phases.test.ts`)*
 
 ## 11. Recursos
 
@@ -1435,6 +1479,8 @@ Errores (abortan; los de validación se devuelven en `errors[]`, los de ejecuci�
 | `E-CAMPO-NO-APLICA` | campo declarado en un elemento que no lo admite (R4, R5, R14; `errorProbability` fuera de un borde de error, §9.3; `instances` fuera de una tarea multi-instancia, R-MI-1) |
 | `E-CAL-VACIO` | calendario sin intervalos, calendario cuyas aperturas caen todas en sus propios festivos (R-CAL-14, cita `calendars.<nombre>`), o intersección de calendarios vacía (cita la tarea) |
 | `E-SIN-PARADA` | ni `run.duration` ni ningún `triggerCount` |
+| `E-FASES-LLEGADA` | `arrivalPhases` en un start sin su propia `interTriggerTimer`, o una fase cuyo `from` no es posterior al de la anterior (R-ARR-12) |
+| `E-LLAMADA` | una call activity marcada con `lila:expand="true"` cuyo `calledElement` no es otro proceso del proyecto, que llama a un proceso que ya corre más arriba en su cadena de llamadas, o que lleva un marcador de bucle o multi-instancia (R-PLAN-6) |
 | `E-CICLO-SIN-SALIDA` | sin `run.duration`, un nodo al que un caso puede llegar pero del que nunca puede salir, porque todas las salidas tienen probabilidad 0 (R-ARR-11); el lint cita `elements.<gatewayId>` (o `run.duration`) y `core/` repite la comprobación antes del primer evento |
 | `E-BUCLE-SIN-SALIDA` | `loop.probability: 1` en una tarea cuyo marcador de bucle no tiene `loopMaximum`: el bucle nunca termina (R-LOOP-2); el lint cita `elements.<id>.loop.probability` y `core/` repite la comprobación antes del primer evento |
 | `E-RESERVADO` | campo reservado (§15, texto exacto en R-RES-2) |
@@ -1707,6 +1753,7 @@ guardia de `core/` (unificarlos toca `core/`; ver R-CAL-10).
 | R-PLAN-1, R-PLAN-2, R-PLAN-5 | subproceso embebido aplanado | LILA-019 |
 | R-PLAN-3 | subproceso sin tiempo propio | LILA-019 (`E-SUBPROC-PARAMETRO`: LILA-198) |
 | R-PLAN-4 | call activity = tarea con tiempo global | LILA-019 |
+| R-PLAN-6 | call activity que ejecuta el proceso al que llama | `packages/engine/test/call-expansion.test.ts` |
 | R-LOOP-1 … R-LOOP-6 | marcador de bucle estándar en una tarea (ADR-033 § 3) | #700 (`packages/engine/test/loop-marker.test.ts`) |
 | R-MI-1 … R-MI-6 | tarea multi-instancia, paralela y secuencial (ADR-033) | #701 (`packages/engine/test/multi-instance.test.ts`) |
 | R-TOK-1 | reloj en segundos desde `run.start` | LILA-037 |
@@ -1731,12 +1778,14 @@ guardia de `core/` (unificarlos toca `core/`; ver R-CAL-10).
 | R-ERR-1 … R-ERR-5 | evento de error adjunto a una tarea o a un subproceso (ADR-033) | #702 (`packages/engine/test/error-boundary-subprocess.test.ts`) |
 | R-EVG-1 … R-EVG-7 | gateway basado en eventos con ramas de tiempo y de mensaje | #81 (`packages/engine/test/event-gateway.test.ts`) |
 | R-MSG-1, R-MSG-2, R-THR-1 … R-THR-3 | inicio y fin de mensaje; evento intermedio de lanzamiento *none* y de mensaje (ADR-033) | #698 (`packages/engine/test/message-throw-events.test.ts`) |
+| R-MSG-3 | evento intermedio de captura de mensaje suelto, una espera con su propio tiempo | `packages/engine/test/message-catch-event.test.ts` |
 | R-ARR-1 … R-ARR-5 | llegadas y parada (`duration` \| `triggerCount`, lo primero) | LILA-026 (`triggerCount` sin timer: LILA-186) |
 | R-ARR-6 | llegadas con calendario | LILA-041 |
 | R-ARR-7 | warmup | LILA-027 |
 | R-ARR-8 | replicaciones e IC 95 %; `n` y KPI condicionales | LILA-027, #356 |
 | R-ARR-9, R-ARR-10 | agregado público y cancelación | LILA-029, #356 |
 | R-ARR-11 | una parte del proceso de la que un caso nunca puede salir, sin `run.duration` | #727 |
+| R-ARR-12 | fases de llegada | `packages/engine/test/arrival-phases.test.ts` |
 | R-REC-1 … R-REC-3 | pools, defaults y FIFO `(enabled, seq)` | LILA-033 (defaults: LILA-013) |
 | R-REC-4, R-REC-5 | AND atómico sin retención parcial; sin deadlock | LILA-034 |
 | R-REC-6 | selección OR | LILA-035 |

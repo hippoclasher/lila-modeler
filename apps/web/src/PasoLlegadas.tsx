@@ -83,7 +83,7 @@ export function FichaLlegada({ id, nombre, ctx }: { id: string; nombre: string; 
       <p className="sim-ficha-titulo">{P.inicioDe(nombre)}</p>
       <section className="sim-seccion" aria-label={P.patron}>
         <p className="sim-seccion-titulo">{P.patron}</p>
-        <Propiedades esquema={esquema} ruta={ruta} ctx={ctx} visibles={['interTriggerTimer']} siDefinido={['interTriggerTimer']} />
+        <Propiedades esquema={esquema} ruta={ruta} ctx={ctx} visibles={['interTriggerTimer', 'arrivalPhases']} siDefinido={['interTriggerTimer', 'arrivalPhases']} />
         <p className="sim-dato">{tasa}</p>
         <div className="campo-schema">
           <label htmlFor={idCalendario}>{P.soloDentro}</label>

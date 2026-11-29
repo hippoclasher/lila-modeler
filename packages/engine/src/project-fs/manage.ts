@@ -18,6 +18,8 @@
  *   scenario of the process already answers to is refused: `findLilaScenario` would no longer find
  *   one scenario by it.
  * - The last scenario of a process cannot be deleted, and neither can one other scenarios extend.
+ *   R-PLAN-6: a process another process runs in place (a call activity with `lila:expand`) may lose
+ *   its last one, because the caller's scenarios give its parameters.
  *   Its runs and its revision go with it.
  *
  * Every refusal throws before anything is written. Every write goes through `writeLilaProject`
@@ -185,13 +187,15 @@ function attributesOf(tag: string): Map<string, string> {
  * the XML, as `processIds`, with comments and CDATA left out and quoted values read whole: a
  * `tns:Process_B` names `Process_B`, as on the app's double-click.
  */
-function callersOf(xml: string, ids: readonly string[]): string[] {
+function callersOf(xml: string, ids: readonly string[], onlyInPlace = false): string[] {
   const callers: string[] = [];
   const markup = xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, '');
   for (const [tag] of markup.matchAll(/<(?:[\w.-]+:)?callActivity\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)) {
     const attributes = attributesOf(tag);
     const target = attributes.get('calledElement')?.trim() ?? '';
     if (target === '' || !(ids.includes(target) || ids.includes(target.slice(target.lastIndexOf(':') + 1)))) continue;
+    // R-PLAN-6: `lila:expand` (whatever the prefix) marks a call activity that runs the process in place.
+    if (onlyInPlace && ![...attributes].some(([key, value]) => key.endsWith(':expand') && ['true', '1'].includes(value.trim()))) continue;
     const id = attributes.get('id') ?? '';
     const name = attributes.get('name')?.trim() ?? '';
     callers.push(name === '' ? id : `${id} (${name})`);
@@ -318,7 +322,12 @@ export async function deleteLilaScenario(request: DeleteLilaScenarioRequest): Pr
   const input = await openLilaProcess(request.file, { process: request.process, locale });
   const entry = findLilaScenario(input, request.scenario, locale);
   const { scenarios } = input.process;
-  if (Object.keys(scenarios).length < 2) throw new Error(T.manageLastScenario(entry, input.process.slug));
+  // R-PLAN-6: a process another process runs in place takes its parameters from the caller's
+  // scenarios, so it may keep none of its own.
+  const inPlace = processesOf(input.document)
+    .filter((p) => p.slug !== input.process.slug)
+    .flatMap((p) => callersOf(p.model.xml, processIds(input.process.model.xml), true).map((caller) => `${p.slug}/${caller}`));
+  if (Object.keys(scenarios).length < 2 && inPlace.length === 0) throw new Error(T.manageLastScenario(entry, input.process.slug));
   const children = childrenOf(scenarios, entry);
   if (children.length > 0) throw new Error(T.manageScenarioExtended(entry, children.join(', ')));
   const removedRuns = input.process.runs.filter((run) => run.scenarioName === entry).map((run) => run.id);
@@ -336,6 +345,9 @@ export async function deleteLilaScenario(request: DeleteLilaScenarioRequest): Pr
     entry,
     removedRuns,
     summary: T.scenarioDeleted(dryRun, entry, slug, input.file, removedRuns.length),
-    notes: entry === BASE_SCENARIO ? [T.manageBaseScenarioNote(entry)] : [],
+    notes: [
+      ...(entry === BASE_SCENARIO ? [T.manageBaseScenarioNote(entry)] : []),
+      ...(Object.keys(scenarios).length < 2 ? [T.manageCalledWithoutScenarioNote(input.process.slug, inPlace.join(', '))] : []),
+    ],
   };
 }

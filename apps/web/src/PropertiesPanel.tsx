@@ -56,6 +56,8 @@ export interface ElementoModdle {
   value?: string;
   /** Proceso ejecutado por un `bpmn:Participant`. */
   processRef?: ElementoModdle;
+  /** Lectura genérica de moddle, para los atributos de extensión (`lila:expand`). */
+  get?: (nombre: string) => unknown;
   documentation?: ElementoModdle[];
   extensionElements?: ElementoModdle;
   values?: ElementoModdle[];
@@ -248,6 +250,19 @@ export function procesoRelacionado(elemento: ElementoLienzo): ElementoLienzo | u
   });
   if (processRef === undefined || titular === elemento.id) return undefined;
   return { id: titular, type: processRef.$type, businessObject: processRef };
+}
+
+/**
+ * R-PLAN-6: si la call activity ejecuta en la simulación el proceso al que llama
+ * (`lila:expand="true"`, `docs/BPMN_EXTENSION.md`).
+ */
+export function leerEjecutaLlamado(elemento: ElementoLienzo): boolean {
+  return elemento.businessObject.get?.('lila:expand') === true;
+}
+
+/** Marca o desmarca `lila:expand`; desmarcado, el atributo desaparece del XML (R-PLAN-4). */
+export function escribirEjecutaLlamado(escritor: Escritor, elemento: ElementoLienzo, valor: boolean): void {
+  escritor.modeling.updateProperties(elemento, { 'lila:expand': valor ? true : undefined });
 }
 
 export function leerVersionTag(elemento: ElementoLienzo): string {
@@ -628,6 +643,21 @@ function Propiedades({
         <span>{S.propiedades.tipo}</span>
         <output>{nombreDeTipo(real.type)}</output>
       </div>
+
+      {bo.$type === 'bpmn:CallActivity' && (
+        <label className="campo" title={S.propiedades.ejecutarLlamadoAyuda}>
+          <span>{S.propiedades.ejecutarLlamado}</span>
+          <input
+            type="checkbox"
+            aria-label={S.propiedades.ejecutarLlamado}
+            checked={leerEjecutaLlamado(elemento)}
+            onChange={(e) => {
+              escribirEjecutaLlamado(escritor, elemento, e.target.checked);
+              refrescar();
+            }}
+          />
+        </label>
+      )}
 
       {avanzado && (
         <div className="campo">

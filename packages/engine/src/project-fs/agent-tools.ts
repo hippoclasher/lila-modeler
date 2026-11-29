@@ -82,8 +82,7 @@ import {
   openLilaProcess,
   writeLilaProject,
   writeLilaScenario,
-  type LilaProcess,
-} from './input.js';
+  type LilaProcess, calledModelsOf } from './input.js';
 import { writeLilaFile } from './lilaFile.js';
 import { isLilaPath } from './paths.js';
 import { ProjectIOError } from './projectIO.js';
@@ -418,7 +417,7 @@ async function openScenario(target: LilaTarget & { readonly scenario: string }):
   const delta = lila.process.scenarios[entry] as Record<string, unknown>;
   const resolved = resolveExtends(path, read, locale);
   const parent = typeof delta['extends'] === 'string' ? resolveExtends(resolveScenarioPath(path, delta['extends']), read, locale) : null;
-  const { ir } = await parseBpmn(lila.process.model.xml, { scenarios: Object.values(lila.process.scenarios) });
+  const { ir } = await parseBpmn(lila.process.model.xml, { scenarios: Object.values(lila.process.scenarios), called: calledModelsOf(lila) });
   return { lila, entry, delta, resolved, parent, ir };
 }
 

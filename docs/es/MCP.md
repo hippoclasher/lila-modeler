@@ -352,7 +352,9 @@ guardó el archivo; `summary` dice en una línea lo que pasó.
   `scenario` dejaría de encontrar un solo escenario con él. El mismo nombre no escribe nada.
 - **`delete_scenario`** quita un escenario con su revisión y sus corridas guardadas, que se listan
   en `removedRuns`; `get_project` deja de listarlas. El último escenario de un proceso no se puede
-  borrar, y tampoco uno del que heredan otros escenarios: el rechazo los lista. Borrar
+  borrar, salvo que otro proceso lo ejecute en su lugar (una call activity con `lila:expand`,
+  R-PLAN-6), cuyos escenarios dan sus parámetros; `notes` nombra entonces esas call activities.
+  Tampoco uno del que heredan otros escenarios: el rechazo los lista. Borrar
   `as-is.scenario.json` se permite, pero `edit_process` guarda ahí las duraciones, los recursos y
   las probabilidades de rama que recibe, así que `notes` avisa que ya no podrá.
 

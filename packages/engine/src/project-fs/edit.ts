@@ -20,7 +20,7 @@ import type { ProcessIR } from '../core/ir.js';
 import { messages, type Locale } from '../messages/index.js';
 import { processesOf, processIds, withProcesses, type ProcessDocument, type ScenarioDocument } from '../project/index.js';
 import { parseScenario, resolveExtends, validateScenario } from '../scenario.js';
-import { lilaScenarioPath, lilaScenarioReader, lilaWritten, openLilaProcess, writeLilaProject, type LilaProcess } from './input.js';
+import { lilaScenarioPath, lilaScenarioReader, lilaWritten, openLilaProcess, writeLilaProject, type LilaProcess, calledModelsOf } from './input.js';
 import { BASE_SCENARIO } from './outline.js';
 
 export interface EditLilaProcessOptions {
@@ -265,7 +265,7 @@ export async function editLilaProcess(file: string, operations: unknown, options
   });
 
   // Scenario entries that no longer apply go, each one reported with what it held.
-  const ir = (await parseBpmn(edit.xml, { scenarios: Object.values(current.scenarios) })).ir;
+  const ir = (await parseBpmn(edit.xml, { scenarios: Object.values(current.scenarios), called: calledModelsOf(input) })).ir;
   const pruned = pruneScenarios(
     { ...current.scenarios, ...(edit.scenario === undefined ? {} : { [BASE_SCENARIO]: edit.scenario }) },
     ir,

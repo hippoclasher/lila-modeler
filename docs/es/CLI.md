@@ -436,7 +436,9 @@ Ordenar un `.lila` — las tools MCP `rename_process`, `delete_process`, `rename
   archivo no cambia, y sube su revisión y la de los escenarios que heredan de él. Un nombre por el
   que ya se encuentra otro escenario del proceso sale con `1`.
 - `lila scenario delete <proyecto.lila> <escenario>` borra un escenario con sus corridas guardadas.
-  El último escenario del proceso, o uno del que heredan otros, sale con `1`.
+  El último escenario del proceso, o uno del que heredan otros, sale con `1`, salvo que otro
+  proceso ejecute este en su lugar (una call activity con `lila:expand`, R-PLAN-6): sus parámetros
+  vienen entonces de los escenarios del que llama, y el último escenario puede irse.
 
 `<escenario>` es un escenario del proceso (su nombre de archivo, con o sin `.scenario.json`, o su
 `"name"`); `--process slug` elige el proceso de un `.lila` con varios. Un rechazo no escribe nada.

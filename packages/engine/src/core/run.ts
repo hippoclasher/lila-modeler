@@ -7,6 +7,7 @@
 
 import { assertNoEndlessCycle } from './endless.js';
 import type { ProcessIR } from './ir.js';
+import { withCalledParameters } from './called.js';
 import { coded, coreMessages, type Locale } from './messages/index.js';
 import { aggregateReplication, caseCycleTimes, saturationWarning, type PoolLoad } from './metrics.js';
 import {
@@ -263,7 +264,9 @@ function saturationWarnings(
  * Simula una o más replicaciones. Una replicación incompleta nunca entra a
  * `replications.kpis`, evitando intervalos de confianza estadísticamente inválidos.
  */
-export function simulate(ir: ProcessIR, scenario: SimScenario, options: SimulateOptions = {}): RunResult {
+export function simulate(ir: ProcessIR, given: SimScenario, options: SimulateOptions = {}): RunResult {
+  // R-PLAN-6: an entry for an element of a called process reaches each of its qualified copies.
+  const scenario = withCalledParameters(given, ir);
   // El preflight precede incluso al progreso inicial: un input no soportado no puede dejar
   // callbacks observables antes de lanzar el error estable.
   const locale = options.locale;

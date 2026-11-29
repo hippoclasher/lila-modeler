@@ -21,10 +21,12 @@ import {
   anadirExtension,
   editarExtension,
   escribirDocumentacion,
+  escribirEjecutaLlamado,
   escribirNombre,
   escribirTextoAnotacion,
   escribirVersionTag,
   leerDocumentacion,
+  leerEjecutaLlamado,
   leerExtensiones,
   leerVersionTag,
   quitarExtension,
@@ -68,7 +70,13 @@ async function lienzo(xml: string): Promise<{
       modeling: {
         updateProperties: (elemento, propiedades) => {
           operaciones.cantidad += 1;
-          Object.assign(elemento.businessObject, propiedades);
+          // bpmn-js's `setProperties` goes through `set`, which is what puts an extension
+          // attribute (`lila:expand`) where moddle reads and writes it.
+          const bo = elemento.businessObject as unknown as { set?: (k: string, v: unknown) => void };
+          for (const [k, v] of Object.entries(propiedades)) {
+            if (typeof bo.set === 'function') bo.set(k, v);
+            else (bo as Record<string, unknown>)[k] = v;
+          }
         },
         updateModdleProperties: (_elemento, objeto, propiedades) => {
           operaciones.cantidad += 1;
@@ -283,5 +291,33 @@ describe('el panel de propiedades escribiendo sobre el moddle', () => {
     expect((xml.match(/<bizagi:[A-Za-z]+/g) ?? []).length).toBe(
       (original.match(/<bizagi:[A-Za-z]+/g) ?? []).length,
     );
+  });
+});
+
+describe('R-PLAN-6 — la casilla «ejecutar el proceso llamado» de una call activity', () => {
+  const XML = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:lila="https://lila-modeler.org/schema/bpmn/1" id="D" targetNamespace="urn:lila:test">
+  <bpmn:process id="P" isExecutable="true">
+    <bpmn:callActivity id="Llamada" calledElement="Q" />
+  </bpmn:process>
+</bpmn:definitions>`;
+
+  it('marcarla escribe lila:expand="true" y desmarcarla lo quita del XML', async () => {
+    const { escritor, seleccionar, exportar } = await lienzo(XML);
+    const llamada = seleccionar('Llamada');
+    expect(leerEjecutaLlamado(llamada)).toBe(false);
+
+    escribirEjecutaLlamado(escritor, llamada, true);
+    expect(leerEjecutaLlamado(llamada)).toBe(true);
+    expect(await exportar()).toMatch(/<bpmn:callActivity id="Llamada" calledElement="Q" lila:expand="true" ?\/>/);
+
+    escribirEjecutaLlamado(escritor, llamada, false);
+    expect(leerEjecutaLlamado(llamada)).toBe(false);
+    expect(await exportar()).not.toMatch(/lila:expand/);
+  });
+
+  it('un archivo con la marca se lee marcado', async () => {
+    const { seleccionar } = await lienzo(XML.replace('calledElement="Q"', 'calledElement="Q" lila:expand="true"'));
+    expect(leerEjecutaLlamado(seleccionar('Llamada'))).toBe(true);
   });
 });

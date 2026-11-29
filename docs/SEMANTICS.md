@@ -76,8 +76,10 @@ defined semantics; everything else falls into section 3 of this document.
 | `bpmn:boundaryEvent` interrupting, with a single `errorEventDefinition`, attached to a task or to an embedded sub-process with an entry and an exit flow, and with an outgoing flow | `errorBoundary` with `attachedTo` | a share of the host's completions leaves through it (§9.3, R-ERR-1…5) |
 | `bpmn:eventBasedGateway` exclusive and non-instantiating, every outgoing flow going to a branch catch event | `eventGateway` | races its branches; the first delay to elapse takes the token (§9.1) |
 | `bpmn:intermediateCatchEvent` with `timerEventDefinition` or `messageEventDefinition`, as a branch of that gateway | `timer` | wait with the branch's own time, with no resource (§9.1) |
+| `bpmn:intermediateCatchEvent` with a single `messageEventDefinition` on its own, with one incoming and one outgoing flow | `timer` | wait with its own time, with no resource (§9.2, R-MSG-3) |
 | `bpmn:task` and all its variants (`userTask`, `serviceTask`, `sendTask`, `receiveTask`, `manualTask`, `scriptTask`, `businessRuleTask`) | `task` | work with duration and resources (§11) |
 | `bpmn:callActivity` | `task` | task with its own duration (§4) |
+| `bpmn:callActivity` with `lila:expand="true"` calling another process of the same `.lila` | — | that process runs in place, flattened as an embedded sub-process (§4, R-PLAN-6) |
 | `bpmn:task` (any variant) or `bpmn:callActivity` with `standardLoopCharacteristics` | `task` with `loop` | repeats per the scenario's `loop` (§4.1, R-LOOP-1) |
 | `multiInstanceLoopCharacteristics` on a task or a call activity, with `isSequential` absent, `"false"`, `"0"`, `"true"` or `"1"` | `task` with `multiInstance` | `N` instances per entry, all at once or one after another (§4.2, R-MI-1…6) |
 | `bpmn:subProcess` embedded (`triggeredByEvent="false"`, no markers) | — | flattened (§4) |
@@ -147,7 +149,7 @@ failure. The text follows Bizagi's style ("not supported by the simulator").
 | Detected construct | `id` | `{construction}` (`en`) | `{construcción}` (`es`) |
 |---|---|---|---|
 | `bpmn:boundaryEvent` other than a timer (interrupting or not) or an interrupting error event attached to a task or to an embedded sub-process with an outgoing flow: message/signal/…, a non-interrupting error event, on a sub-process with no entry or no exit flow, or with no outgoing flow | `boundaryEvent` | `event attached to an activity (boundary event)` | `evento adjunto a actividad (boundary event)` |
-| `messageEventDefinition` in an intermediate catch event that is not a branch catch event of a supported event-based gateway (§9.1); with that single trigger a start, an end or an intermediate throw event is in the profile (§9.2) | `messageEvent` | `message event` | `evento de mensaje` |
+| `messageEventDefinition` in an intermediate catch event that is neither a branch catch event of a supported event-based gateway (§9.1) nor a catch event on its own with one incoming and one outgoing flow (R-MSG-3); with that single trigger a start, an end or an intermediate throw event is in the profile (§9.2) | `messageEvent` | `message event` | `evento de mensaje` |
 | `signalEventDefinition` | `signalEvent` | `signal event` | `evento de señal` |
 | `linkEventDefinition` | `linkEvent` | `link event` | `evento de enlace` |
 | `errorEventDefinition` | `errorEvent` | `error event` | `evento de error` |
@@ -323,10 +325,27 @@ failure. The text follows Bizagi's style ("not supported by the simulator").
 - **R-PLAN-4 — Call activity = task with its own duration.** A `bpmn:callActivity` is translated
   to `task` and the called process is **not** expanded, even if it is present in the file. Its
   duration is its `processingTime`, and it can have resources and `fixedCost` like any task. It
-  is Bizagi's rule for reusable sub-processes. *(test: LILA-019)*
+  is Bizagi's rule for reusable sub-processes, and it holds for every call activity R-PLAN-6 does
+  not expand. *(test: LILA-019)*
 - **R-PLAN-5 — Flattening does not change the numbers.** A process with an embedded sub-process
   and the same process flattened by hand produce the same `RunResult`, except for the ids of the
   internal nodes. *(test: LILA-019)*
+- **R-PLAN-6 — A call activity can run the process it calls.** A `bpmn:callActivity` marked
+  `lila:expand="true"` (`BPMN_EXTENSION.md`) whose `calledElement` is the BPMN process id of another
+  process of the same `.lila` runs that process in place: it is read as an embedded sub-process with
+  the call activity's id and name and the called process's flow elements (its lanes left out), and
+  is flattened like one (R-PLAN-1 to R-PLAN-3). A process called once therefore gives the same
+  `RunResult` as the same process drawn embedded with the same ids (R-PLAN-5). The elements keep
+  their ids, except where the same process is expanded at more than one call activity of the run,
+  or one of its ids is already taken in the run: every id of that copy is then qualified as
+  `<callActivityId>__<id>` (`ir.source.qualifiedIds` maps it back), in the results and the event log
+  too. A scenario gives the parameters of the called process's elements under their own ids, once
+  for every copy; an entry under a qualified id applies to that copy only and wins over the shared
+  one. The call activity itself takes none (`E-SUBPROC-PARAMETRO`, as for an embedded sub-process).
+  Calls nest; a process that calls itself, directly or further down, is `E-LLAMADA`, and so are a
+  `calledElement` that is not another process of the project and a loop or multi-instance marker
+  on the call activity. Without the mark, and for a `.bpmn` outside a `.lila`, R-PLAN-4 holds.
+  *(test: `packages/engine/test/call-expansion.test.ts`)*
 
 ### 4.1 Standard loop marker (ADR-033)
 
@@ -777,7 +796,8 @@ what makes the construct simulable without messages, signals or an event bus.
   `E-NOSOP` and construction `eventBasedGateway` (§3), and every element of the branch keeps its
   own row of the catalog. The single incoming flow is what makes a branch a branch and nothing
   else: reachable only through its gateway, so no token can enter it as a plain timer. An
-  intermediate message catch event anywhere else stays `E-NOSOP` (§3). *(test: #81)*
+  intermediate message catch event on its own is a delay too (R-MSG-3); one that is neither
+  stays `E-NOSOP` (§3). *(test: #81)*
 - **R-EVG-2 — Each branch is a delay with its own time.** The delay of a branch event is
   `elements[<event id>].processingTime`, the same field an intermediate timer uses (R-EVT-1), and
   it elapses 24×7 unless the event declares `elements[<event id>].calendar` (R-EVT-3). A **message**
@@ -834,6 +854,15 @@ profile (§3, #639).
 - **R-MSG-2 — A message end is an end.** A `bpmn:endEvent` with exactly one
   `messageEventDefinition` is an `end`: it consumes the token (R-EVT-4) and has its own entry in
   `process.byEndEvent`. *(test: #698)*
+- **R-MSG-3 — A message catch event on its own is a wait.** A `bpmn:intermediateCatchEvent` with
+  exactly one `messageEventDefinition`, exactly one incoming and exactly one outgoing flow, and no
+  event-based gateway in front of it, is a `timer` node: it holds the token for
+  `elements[id].processingTime`, 24×7 unless it declares a `calendar`, with no resource, exactly
+  like an intermediate timer (R-EVT-1…3) and like the message branch of R-EVG-2. The message
+  itself is not simulated: the time stands for how long the other party takes to send it. A catch
+  event an event-based gateway points to is decided by R-EVG-1 alone, so a gateway outside the
+  profile keeps its branches out with it. The same diagram drawn with this event or with an
+  intermediate timer, with the same ids and times, produces byte-identical results. *(test: `message-catch-event.test.ts`)*
 - **R-THR-1 — An intermediate throw event is a milestone.** A `bpmn:intermediateThrowEvent` with no
   trigger, or with exactly one `messageEventDefinition`, is a `throw` node. A token that reaches it
   counts one `started` and one `completed` and leaves in the same instant through its first
@@ -1006,6 +1035,20 @@ nothing, as on a throw event (R-THR-2); `W-ELEMENTO-SIN-PARAMETROS` does not app
   R-TOK-7's. *(test: #727)*
 
 ---
+
+- **R-ARR-12 — Arrival phases.** A `start` may declare `arrivalPhases`, a list of
+  `{ from, interTriggerTimer }` with `from` in seconds of clock time since `run.start`, each later
+  than the one before. From `from` on, the time between arrivals is drawn from the phase's
+  `interTriggerTimer`, until the next phase begins; before the first phase the element's own
+  `interTriggerTimer` applies, and it is required (`E-FASES-LLEGADA`, as is a phase that does not
+  begin after the one before it). A draw that would land at or past the start of the next phase is
+  dropped, and the next arrival is drawn again from that start with the new phase's distribution;
+  for exponential times this is exact, because they have no memory. All draws come from the
+  start's own stream (R-DET-2), `triggerCount` counts the arrivals of every phase together, and a
+  calendar still shifts each arrival afterwards (R-ARR-6). A start without phases draws exactly as
+  before, so no other number changes. It is how a period of higher demand is modelled without a
+  second start: a 28 % higher rate for eight weeks is one phase that begins the window and one that
+  ends it. *(test: `arrival-phases.test.ts`)*
 
 ## 11. Resources
 
@@ -1432,6 +1475,8 @@ Errors (they abort; validation errors are returned in `errors[]`, runtime errors
 | `E-CAMPO-NO-APLICA` | field declared on an element that does not admit it (R4, R5, R14; `errorProbability` off an error boundary, §9.3; `instances` off a multi-instance task, R-MI-1) |
 | `E-CAL-VACIO` | calendar with no intervals, a calendar whose every opening falls on one of its own holidays (R-CAL-14, cites `calendars.<name>`), or empty intersection of calendars (cites the task) |
 | `E-SIN-PARADA` | neither `run.duration` nor any `triggerCount` |
+| `E-FASES-LLEGADA` | `arrivalPhases` on a start without its own `interTriggerTimer`, or a phase whose `from` is not later than the one before it (R-ARR-12) |
+| `E-LLAMADA` | a call activity marked `lila:expand="true"` whose `calledElement` is not another process of the project, that calls a process already running further up its chain of calls, or that carries a loop or multi-instance marker (R-PLAN-6) |
 | `E-CICLO-SIN-SALIDA` | without `run.duration`, a node a case can reach but never leave, because every way out has probability 0 (R-ARR-11); the lint cites `elements.<gatewayId>` (or `run.duration`) and `core/` repeats the check before the first event |
 | `E-BUCLE-SIN-SALIDA` | `loop.probability: 1` on a task whose loop marker has no `loopMaximum`: the loop never ends (R-LOOP-2); the lint cites `elements.<id>.loop.probability` and `core/` repeats the check before the first event |
 | `E-RESERVADO` | reserved field (§15, exact text in R-RES-2) |
@@ -1706,6 +1751,7 @@ lint or the `core/` guard catches it (unifying them requires touching `core/`; s
 | R-PLAN-1, R-PLAN-2, R-PLAN-5 | embedded sub-process flattened | LILA-019 |
 | R-PLAN-3 | sub-process has no time of its own | LILA-019 (`E-SUBPROC-PARAMETRO`: LILA-198) |
 | R-PLAN-4 | call activity = task with its own duration | LILA-019 |
+| R-PLAN-6 | call activity that runs the process it calls | `packages/engine/test/call-expansion.test.ts` |
 | R-LOOP-1 … R-LOOP-6 | standard loop marker on a task (ADR-033 § 3) | #700 (`packages/engine/test/loop-marker.test.ts`) |
 | R-MI-1 … R-MI-6 | multi-instance task, parallel and sequential (ADR-033) | #701 (`packages/engine/test/multi-instance.test.ts`) |
 | R-TOK-1 | clock in seconds since `run.start` | LILA-037 |
@@ -1730,12 +1776,14 @@ lint or the `core/` guard catches it (unifying them requires touching `core/`; s
 | R-ERR-1 … R-ERR-5 | error boundary event on a task or a sub-process (ADR-033) | #702 (`packages/engine/test/error-boundary-subprocess.test.ts`) |
 | R-EVG-1 … R-EVG-7 | event-based gateway with timer and message branches | #81 (`packages/engine/test/event-gateway.test.ts`) |
 | R-MSG-1, R-MSG-2, R-THR-1 … R-THR-3 | message start and end; none and message intermediate throw (ADR-033) | #698 (`packages/engine/test/message-throw-events.test.ts`) |
+| R-MSG-3 | intermediate message catch event on its own, a wait of its own time | `packages/engine/test/message-catch-event.test.ts` |
 | R-ARR-1 … R-ARR-5 | arrivals and stop (`duration` \| `triggerCount`, whichever first) | LILA-026 (`triggerCount` with no timer: LILA-186) |
 | R-ARR-6 | arrivals with a calendar | LILA-041 |
 | R-ARR-7 | warm-up | LILA-027 |
 | R-ARR-8 | replications and 95% CI; `n` and conditional KPIs | LILA-027, #356 |
 | R-ARR-9, R-ARR-10 | public aggregate and cancellation | LILA-029, #356 |
 | R-ARR-11 | a part of the process a case can never leave, without `run.duration` | #727 |
+| R-ARR-12 | arrival phases | `packages/engine/test/arrival-phases.test.ts` |
 | R-REC-1 … R-REC-3 | pools, defaults and FIFO `(enabled, seq)` | LILA-033 (defaults: LILA-013) |
 | R-REC-4, R-REC-5 | atomic AND with no partial holding; no deadlock | LILA-034 |
 | R-REC-6 | OR selection | LILA-035 |

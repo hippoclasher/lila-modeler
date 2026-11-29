@@ -24,6 +24,7 @@ export { readLilaFile, withLilaLock, writeLilaFile } from './lilaFile.js';
 export type { WriteLilaOptions } from './lilaFile.js';
 export { isLilaPath, isMiscasedModelFile, isSymlink } from './paths.js';
 export {
+  calledModelsOf,
   findLilaScenario,
   lilaScenarioEntryName,
   lilaScenarioPath,

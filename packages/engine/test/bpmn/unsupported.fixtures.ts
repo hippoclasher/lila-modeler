@@ -47,10 +47,13 @@ export const UNSUPPORTED_FIXTURES: UnsupportedFixture[] = [
     ],
   },
   {
+    // Desde R-MSG-3 el evento de captura de mensaje suelto con una entrada y una salida sí entra
+    // al perfil; la fila la sigue cubriendo uno con dos salidas.
     row: 'messageEventDefinition en cualquier evento',
     xml: processWith(
       'Event_Message',
-      `<bpmn:intermediateCatchEvent id="Event_Message"><bpmn:messageEventDefinition id="Def_Message" /></bpmn:intermediateCatchEvent>`,
+      `<bpmn:intermediateCatchEvent id="Event_Message"><bpmn:messageEventDefinition id="Def_Message" /></bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="Flow_Out_2" sourceRef="Event_Message" targetRef="End_1" />`,
     ),
     messages: [message('Event_Message', 'bpmn:intermediateCatchEvent', 'evento de mensaje')],
   },

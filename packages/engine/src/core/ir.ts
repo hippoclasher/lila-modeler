@@ -125,6 +125,13 @@ export interface IrSource {
   originalIds: Record<string, string>;
   /** Avisos de `bpmn-moddle` al leer el XML, en el orden en que los devolvió `fromXML`. */
   warnings: SourceWarning[];
+  /**
+   * R-PLAN-6: `qualified id -> id in the called model` for the copies of an expanded call activity
+   * that were qualified (`<callActivityId>__<id>`). Absent when none was.
+   */
+  qualifiedIds?: Record<string, string>;
+  /** R-PLAN-6: `call activity id -> called process id`, for each call activity expanded. */
+  calls?: Record<string, string>;
 }
 
 /**
@@ -165,7 +172,8 @@ export type IrProblemCode =
   | 'E-GATEWAY-SIN-ARISTAS'
   | 'E-INALCANZABLE'
   | 'E-SIN-START'
-  | 'E-SIN-END';
+  | 'E-SIN-END'
+  | 'E-LLAMADA';
 
 /** Un problema estructural del IR, siempre atribuido a un id. */
 export interface IrProblem {

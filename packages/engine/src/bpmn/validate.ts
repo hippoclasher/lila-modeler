@@ -14,6 +14,7 @@ import { validateIr, type IrProblem, type ProcessIR, type SourceWarning } from '
 import { CONSTRUCTION_BY_QNAME, FALLBACK_CONSTRUCTION } from '../messages/constructions.js';
 import { messages, type Catalog, type Locale } from '../messages/index.js';
 import type { UnsupportedElement } from './parse.js';
+import type { CallProblem } from './expand-calls.js';
 
 /**
  * Errores (abortan: la CLI sale con 1 y `simulate` se niega a correr, R-NOSOP-4) y avisos (no
@@ -40,6 +41,8 @@ export interface ValidateOptions {
   conditionFlowIds?: readonly string[];
   /** Idioma de los `message`; los `code` y los `id` no dependen del idioma (LILA-211). */
   locale?: Locale | undefined;
+  /** R-PLAN-6: `ParseResult.callProblems`, one `E-LLAMADA` each. */
+  callProblems?: readonly CallProblem[];
 }
 
 /**
@@ -272,6 +275,10 @@ export function validate(ir: ProcessIR, opts: ValidateOptions = {}): ValidationR
   for (const el of opts.unsupported ?? []) {
     if (NOT_A_NODE.has(el.qname)) continue;
     errors.push(unsupportedProblem(el, catalog));
+  }
+  // R-PLAN-6: a call activity marked to run its process that cannot.
+  for (const p of opts.callProblems ?? []) {
+    errors.push({ code: 'E-LLAMADA', id: p.id, message: M[`E-LLAMADA/${p.kind}`](p.id, p.processId) });
   }
 
   for (const w of ir.source.warnings) {

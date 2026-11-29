@@ -8,6 +8,7 @@
  * Reglas: el `id` BPMN es la única clave (nunca el nombre), el perfil soportado es el de
  * `docs/SEMANTICS.md` sección 2 y el aplanado de subprocesos y call activities es su sección 4.
  */
+import { expandCallActivities, type CallProblem } from './expand-calls.js';
 import { BpmnModdle, type ModdleElement, type ModdleWarning } from 'bpmn-moddle';
 import lila from './lila.moddle.json' with { type: 'json' };
 import { newId, sanitizeXmlIds } from './ids.js';
@@ -235,6 +236,9 @@ function isBranchCatchEvent(
  * (§3), instead of simulating half of it. `instantiate` is read from the raw XML literal for the
  * same reason as `cancelActivity` (see `XSD_BOOLEAN`): moddle collapses `"1"`, which means
  * *true*, into `false`.
+ *
+ * R-MSG-3 adds the intermediate message catch events that stand on their own: one incoming and one
+ * outgoing flow, and no event-based gateway in front of them.
  */
 function eventGatewayProfile(
   container: ModdleElement,
@@ -259,6 +263,23 @@ function eventGatewayProfile(
     }
     inProfile.add(el);
     for (const branch of branches) inProfile.add(branch);
+  }
+  // R-MSG-3: an intermediate message catch event on its own, with one incoming and one outgoing
+  // flow, is a wait of its own time, like the message branch of R-EVG-2. A catch event an
+  // event-based gateway points to is left to R-EVG-1, so a gateway outside the profile keeps its
+  // branches out with it.
+  const armedByGateway = new Set<ModdleElement>();
+  for (const el of container.flowElements ?? []) {
+    if (el.$type === 'bpmn:EventBasedGateway') for (const t of targets.get(el) ?? []) armedByGateway.add(t);
+  }
+  for (const el of container.flowElements ?? []) {
+    if (
+      !armedByGateway.has(el) &&
+      isBranchCatchEvent(el, inDegree, outDegree) &&
+      eventDefinitionsOf(el)[0]!.$type === 'bpmn:MessageEventDefinition'
+    ) {
+      inProfile.add(el);
+    }
   }
   return inProfile;
 }
@@ -396,7 +417,8 @@ function nodeTypeOf(el: ModdleElement): NodeType | undefined {
     case 'bpmn:IntermediateThrowEvent':
       return 'throw';
     // R-EVG-2: a branch event of an event-based gateway is a delay too, message or timer alike;
-    // only the branch of a supported gateway gets here with a message trigger (R-EVG-1).
+    // a message trigger gets here only as the branch of a supported gateway (R-EVG-1) or as a
+    // catch event on its own with one incoming and one outgoing flow (R-MSG-3).
     case 'bpmn:IntermediateCatchEvent':
       return eventDefinitionsOf(el).some((definition) =>
         BRANCH_EVENT_DEFINITIONS.has(definition.$type),
@@ -788,6 +810,12 @@ export interface ParseBpmnOptions {
    * A single `.bpmn` run with an explicit scenario passes just that scenario.
    */
   scenarios?: Iterable<TargetingScenario> | undefined;
+  /**
+   * R-PLAN-6: the processes a call activity marked `lila:expand="true"` may call, by BPMN process
+   * id: the other processes of the `.lila` (`calledModels`). Without it every call activity stays
+   * a task with its own duration (R-PLAN-4).
+   */
+  called?: ReadonlyMap<string, string> | undefined;
 }
 
 /** An element of a process that is not the simulated one: where it is (#546). */
@@ -798,6 +826,8 @@ export interface ForeignElement {
 
 export interface ParseResult {
   ir: ProcessIR;
+  /** R-PLAN-6: marked call activities that could not be expanded (`E-LLAMADA` in `validate`). */
+  callProblems: CallProblem[];
   /**
    * Ids de los demás `bpmn:process` del archivo, que no se parsearon. Multiproceso: el IR es
    * de **un** proceso (un solo grafo de tokens, `LILA_MODELER_ESTRUCTURA.md` § 6), así que se
@@ -1189,7 +1219,9 @@ function toSourceWarning(
  * antes de que bpmn-moddle lo vea, no después.
  */
 export async function parseBpmn(xmlIn: string, options: ParseBpmnOptions = {}): Promise<ParseResult> {
-  const { xml, sanitizedToOriginal } = sanitizeXmlIds(xmlIn);
+  // R-PLAN-6: the marked call activities become embedded sub-processes before anything else.
+  const expansion = options.called === undefined ? undefined : expandCallActivities(xmlIn, options.called);
+  const { xml, sanitizedToOriginal } = sanitizeXmlIds(expansion?.xml ?? xmlIn);
   const moddle = BpmnModdle({ lila });
   const { rootElement: definitions, warnings: moddleWarnings } = await moddle.fromXML(xml);
 
@@ -1308,8 +1340,15 @@ export async function parseBpmn(xmlIn: string, options: ParseBpmnOptions = {}): 
         exporterVersion: definitions.exporterVersion ?? '',
         originalIds,
         warnings: moddleWarnings.map((w) => toSourceWarning(w, locateProcess)),
+        ...(expansion === undefined || Object.keys(expansion.qualified).length === 0
+          ? {}
+          : { qualifiedIds: expansion.qualified }),
+        ...(expansion === undefined || Object.keys(expansion.expanded).length === 0
+          ? {}
+          : { calls: expansion.expanded }),
       },
     },
+    callProblems: expansion?.problems ?? [],
     ignoredProcessIds: processes.filter((el) => el !== main).map((el) => el.id),
     elsewhere,
     unsupported: c.unsupported.sort((a, b) => a.at - b.at).map(({ element }) => element),

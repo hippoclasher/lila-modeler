@@ -17,6 +17,7 @@ import { poolCapacityBound } from './core/sim.js';
 import { neverOpens } from './core/calendar.js';
 import { endlessCycleMessage, findEndlessCycle } from './core/endless.js';
 import type { ProcessIR } from './core/ir.js';
+import { withCalledParameters } from './core/called.js';
 import { coded, messages, type Catalog, type Locale, type ZodMessages } from './messages/index.js';
 
 /* ------------------------------------------------------------------ *
@@ -398,6 +399,14 @@ function buildSchemas(locale: Locale) {
     selection: z.enum(['and', 'or']).optional(),
     fixedCost: nonNegative.optional(),
     interTriggerTimer: DistributionSchema.optional(),
+    // R-ARR-12 — arrival phases: from `from` (seconds since `run.start`, clock time) the start
+    // draws its time between arrivals from the phase's own `interTriggerTimer`, until the next
+    // phase. Before the first phase the element's `interTriggerTimer` applies. Order and the base
+    // distribution are checked by `validateScenario` (`E-FASES-LLEGADA`).
+    arrivalPhases: z
+      .array(z.strictObject({ from: z.number().positive(), interTriggerTimer: DistributionSchema }))
+      .min(1)
+      .optional(),
     triggerCount: z.int().min(1).optional(),
     calendar: z.string().optional(),
     // Sin `.min(0).max(1)`: el rango lo comprueba `validateScenario` para poder emitir
@@ -541,6 +550,7 @@ export type ScenarioProblemCode =
   | 'E-SUBPROC-PARAMETRO'
   | 'E-TIMER-RECURSO'
   | 'E-SIN-PARADA'
+  | 'E-FASES-LLEGADA'
   | 'E-CICLO-SIN-SALIDA'
   | 'E-XOR-SUMA-CERO'
   | 'E-BUCLE-SIN-SALIDA'
@@ -706,8 +716,13 @@ function checkElementDistributions(
   element: ElementSpec,
   locale: Locale,
 ): void {
-  for (const field of ['processingTime', 'interTriggerTimer', 'instances'] as const) {
-    const dist = element[field];
+  const fields: [string, Distribution | undefined][] = [
+    ['processingTime', element.processingTime],
+    ['interTriggerTimer', element.interTriggerTimer],
+    ['instances', element.instances],
+    ...(element.arrivalPhases ?? []).map((phase, i): [string, Distribution] => [`arrivalPhases.${i}.interTriggerTimer`, phase.interTriggerTimer]),
+  ];
+  for (const [field, dist] of fields) {
     if (dist === undefined) continue;
     for (const warning of checkDistribution(dist, locale)) {
       problems.push({
@@ -759,10 +774,12 @@ export interface ValidateScenarioOptions extends LocaleOptions {
 }
 
 export function validateScenario(
-  scenario: Scenario,
+  given: Scenario,
   ir: ProcessIR,
   options: ValidateScenarioOptions = {},
 ): ScenarioProblem[] {
+  // R-PLAN-6: an entry for an element of a called process reaches each of its qualified copies.
+  const scenario = withCalledParameters(given, ir);
   const locale = options.locale ?? 'en';
   const M = messages(locale).codes;
   const problems: ScenarioProblem[] = [];
@@ -1000,8 +1017,31 @@ export function validateScenario(
       }
     }
 
+    // R-ARR-12 — phases need the base cadence before the first one and must be in order.
+    if (element.arrivalPhases !== undefined && node !== undefined && GENERATORS.has(node.type)) {
+      if (element.interTriggerTimer === undefined) {
+        problems.push({
+          code: 'E-FASES-LLEGADA',
+          path: `elements.${id}.arrivalPhases`,
+          severity: 'error',
+          message: M['E-FASES-LLEGADA/sin-base'](`elements.${id}.arrivalPhases`),
+        });
+      }
+      element.arrivalPhases.forEach((phase, i) => {
+        const before = element.arrivalPhases![i - 1];
+        if (before !== undefined && phase.from <= before.from) {
+          problems.push({
+            code: 'E-FASES-LLEGADA',
+            path: `elements.${id}.arrivalPhases.${i}.from`,
+            severity: 'error',
+            message: M['E-FASES-LLEGADA/orden'](`elements.${id}.arrivalPhases.${i}.from`),
+          });
+        }
+      });
+    }
+
     // R5 — llegadas solo en starts (el start con timer ya es `start` en el IR).
-    for (const field of ['interTriggerTimer', 'triggerCount'] as const) {
+    for (const field of ['interTriggerTimer', 'arrivalPhases', 'triggerCount'] as const) {
       if (element[field] !== undefined && (node === undefined || !GENERATORS.has(node.type))) {
         problems.push({
           code: 'E-CAMPO-NO-APLICA',

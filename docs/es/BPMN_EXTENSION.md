@@ -142,6 +142,22 @@ viajan con el proceso y el contenedor del proyecto no cambia.
 - Un modelo sin atributos extendidos se escribe byte a byte como antes; uno con ellos se abre sin
   avisos en una herramienta que no tiene el descriptor `lila`, y vuelve intacto (sección 8).
 
+### Call activities que ejecutan su proceso (R-PLAN-6)
+
+`lila:expand="true"` en un `bpmn:callActivity` (un atributo, `ExpandedCall` en el descriptor) dice
+que la call activity ejecuta en su lugar el proceso que nombra su `calledElement`, otro proceso del
+mismo `.lila`: la simulación la lee como un subproceso embebido con los elementos de flujo de ese
+proceso (`SEMANTICS.md` R-PLAN-6). Sin él, o con `false`, una call activity es una tarea con tiempo
+propio, como en Bizagi (R-PLAN-4). El atributo trata de la estructura del modelo, por eso vive aquí
+y no en el escenario: todos los escenarios del proceso ven el mismo grafo.
+
+```xml
+<bpmn:callActivity id="SP_ET" name="Ersatzteil beschaffen" calledElement="Beschaffung" lila:expand="true">
+  <bpmn:incoming>F_A10_SP_ET</bpmn:incoming>
+  <bpmn:outgoing>F_SP_ET_A15</bpmn:outgoing>
+</bpmn:callActivity>
+```
+
 ### Qué NO es v1
 
 Los parámetros de simulación (`processingTime`, `resources`, `interTriggerTimer`, etc.) **no** son parte de esta extensión — viven en `*.scenario.json`, separados del `.bpmn` (ADR-007, ADR-013; formato completo en `SCENARIO_FORMAT.md`). `lila:` documenta el proceso (RACI, sistemas, documentos, riesgos, controles, KPIs, versión); no lo parametriza para simular.

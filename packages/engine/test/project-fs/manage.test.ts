@@ -267,6 +267,24 @@ describe('deleteLilaScenario', () => {
     await refused(file, () => deleteLilaScenario({ file, process: 'copia', scenario: 'as-is', locale: 'es' }), /único escenario del proceso copia/);
   });
 
+  test('R-PLAN-6: the last scenario of a process another process runs in place can go', async () => {
+    // llamador calls copia; marked with lila:expand, it runs copia in place and gives its parameters.
+    const enLugar = process(
+      'llamador',
+      'Llamador',
+      CALLER_XML.replace('calledElement="tns:Process_Restaurante"', 'calledElement="Process_Copia" lila:expand="true"')
+        .replace('<bpmn:definitions ', '<bpmn:definitions xmlns:lila="https://lila-modeler.org/schema/bpmn/1" '),
+      'Process_Llamador',
+    );
+    const file = await repository([copia(), enLugar]);
+    const result = await deleteLilaScenario({ file, process: 'copia', scenario: 'as-is' });
+    expect(result.notes.join(' ')).toMatch(/copia has no scenario now: it runs in place of llamador\/Call_Pedido/);
+    expect(processesOf(read(file)).find((p) => p.slug === 'copia')?.scenarios).toEqual({});
+    // Without the mark the call activity is a task (R-PLAN-4): the last scenario stays.
+    const plain = await repository([copia(), llamador()]);
+    await refused(plain, () => deleteLilaScenario({ file: plain, process: 'copia', scenario: 'as-is' }), /only scenario of process copia/);
+  });
+
   test('deleting as-is.scenario.json says edit_process can no longer store durations there', async () => {
     const file = await repository([]);
     const document = read(file);

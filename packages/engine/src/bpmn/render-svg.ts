@@ -136,8 +136,13 @@ function textWidth(text: string, size: number): number {
   return width * size;
 }
 
-/** Splits `text` into lines no wider than `max`, at spaces, and inside a word only when it alone is wider. */
-function wrapText(text: string, max: number, size: number): string[] {
+/**
+ * Splits `text` into lines no wider than `max`, at spaces, and inside a word only when it alone is
+ * wider and `cutWords` allows it. A title in a pool's or lane's band keeps its words whole and
+ * overflows instead, as bpmn-js does: a cut such as `Betreibe|r` is worse than a word that runs
+ * past the band.
+ */
+function wrapText(text: string, max: number, size: number, cutWords = true): string[] {
   const lines: string[] = [];
   for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
     let line = '';
@@ -149,9 +154,9 @@ function wrapText(text: string, max: number, size: number): string[] {
       }
       if (line !== '') lines.push(line);
       line = '';
-      // A word wider than the box is cut where it overflows.
+      // A word wider than the box is cut where it overflows, unless words are kept whole.
       let rest = word;
-      while (textWidth(rest, size) > max && rest.length > 1) {
+      while (cutWords && textWidth(rest, size) > max && rest.length > 1) {
         let cut = 1;
         while (cut < rest.length && textWidth(rest.slice(0, cut + 1), size) <= max) cut++;
         lines.push(rest.slice(0, cut));
@@ -173,12 +178,12 @@ type Align = 'center-middle' | 'center-top' | 'left-top';
 function textBlock(
   text: string | undefined,
   box: { x: number; y: number; width: number; height: number },
-  options: { align: Align; size?: number; colour: string; padding?: number; transform?: string },
+  options: { align: Align; size?: number; colour: string; padding?: number; transform?: string; cutWords?: boolean },
 ): string {
   if (text === undefined || text.trim() === '') return '';
   const size = options.size ?? FONT_SIZE;
   const padding = options.padding ?? 5;
-  const lines = wrapText(text, Math.max(box.width - 2 * padding, size), size);
+  const lines = wrapText(text, Math.max(box.width - 2 * padding, size), size, options.cutWords ?? true);
   if (lines.length === 0) return '';
   const lineHeight = size * LINE_HEIGHT;
   const blockHeight = lines.length * lineHeight;
@@ -338,11 +343,60 @@ function collapsedMarker(box: Box, c: Colours): string {
   return `<rect x="${n(x)}" y="${n(y)}" width="14" height="14" ${stroked(c, 1.5)}/>` + line(`M${n(x + 7)} ${n(y + 3)}v8M${n(x + 3)} ${n(y + 7)}h8`, c, 1.5);
 }
 
-/** An activity's name: centred, top-left when `expanded`, above the collapsed marker when `false`. */
-function activityLabel(el: ModdleElement, expanded: boolean | undefined, box: Box, c: Colours): string {
+/**
+ * The task-type marker in the top-left corner, as bpmn-js shows it: a person for a user task, a hand
+ * for a manual task, a filled envelope for a send task, an open one for a receive task, a gear for a
+ * service task, a scroll for a script task and a table for a business rule task. Drawn in a 20×16
+ * area at (6, 6); a plain task has none.
+ */
+const MARKER_BOTTOM = 22;
+function taskMarker(type: string, c: Colours): string {
+  const s = escapeXml(c.stroke);
+  const thin = `fill="none" stroke="${s}" stroke-width="1"`;
+  switch (type) {
+    case 'bpmn:UserTask':
+      return `<circle cx="16" cy="11" r="4" ${thin}/><path d="M8 22c0-5 3.5-7 8-7s8 2 8 7z" ${thin}/>`;
+    case 'bpmn:ManualTask':
+      return `<path d="M7 13h7l2-3h1.5l-1 3H25M15 16h10M15 19h9M15 22H9a2 2 0 0 1-2-2v-7" ${thin} stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'bpmn:SendTask':
+      return `<rect x="6" y="8" width="20" height="13" fill="${s}" stroke="${s}" stroke-width="1"/><path d="M6 8l10 7 10-7" fill="none" stroke="${escapeXml(c.fill)}" stroke-width="1"/>`;
+    case 'bpmn:ReceiveTask':
+      return `<rect x="6" y="8" width="20" height="13" ${thin}/><path d="M6 8l10 7 10-7" ${thin}/>`;
+    case 'bpmn:ServiceTask': {
+      let teeth = '';
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        teeth += `M${n(16 + 5 * Math.cos(a))} ${n(14 + 5 * Math.sin(a))}L${n(16 + 8 * Math.cos(a))} ${n(14 + 8 * Math.sin(a))}`;
+      }
+      return `<circle cx="16" cy="14" r="5" ${thin}/><circle cx="16" cy="14" r="2" ${thin}/><path d="${teeth}" fill="none" stroke="${s}" stroke-width="2"/>`;
+    }
+    case 'bpmn:ScriptTask':
+      return `<path d="M9 7h15c-3 4 3 9 0 14H9c3-5-3-10 0-14z" ${thin}/><path d="M11 11h9M11 14h10M12 17h9" ${thin}/>`;
+    case 'bpmn:BusinessRuleTask':
+      return `<rect x="6" y="7" width="20" height="14" ${thin}/><rect x="6" y="7" width="20" height="4" fill="${s}" stroke="${s}" stroke-width="1"/><path d="M6 16h20M12 11v10" ${thin}/>`;
+    default:
+      return '';
+  }
+}
+
+/**
+ * An activity's name: centred, top-left when `expanded`, above the collapsed marker when `false`.
+ * With a task-type marker the name moves down as far as it must not to touch it.
+ */
+function activityLabel(el: ModdleElement, expanded: boolean | undefined, box: Box, c: Colours, marker = false): string {
   if (expanded === true) return textBlock(el.name, { x: 0, y: 0, ...box }, { align: 'left-top', colour: c.label });
   const height = expanded === false ? box.height - 18 : box.height;
-  return textBlock(el.name, { x: 0, y: 0, width: box.width, height }, { align: 'center-middle', colour: c.label }) +
+  let top = 0;
+  let room = height;
+  if (marker && el.name !== undefined && el.name.trim() !== '') {
+    const lines = wrapText(el.name, Math.max(box.width - 10, FONT_SIZE), FONT_SIZE).length;
+    const block = lines * FONT_SIZE * LINE_HEIGHT;
+    if ((height - block) / 2 < MARKER_BOTTOM) {
+      top = Math.min(MARKER_BOTTOM, Math.max(0, height - block));
+      room = block;
+    }
+  }
+  return textBlock(el.name, { x: 0, y: top, width: box.width, height: room }, { align: 'center-middle', colour: c.label }) +
     (expanded === false ? collapsedMarker(box, c) : '');
 }
 
@@ -357,7 +411,9 @@ function activityShape(el: ModdleElement, expanded: boolean, box: Box, c: Colour
     return outline + activityLabel(el, expanded, box, c);
   }
   // A call activity has bpmn-js's thick border and, collapsed, the sub-process marker.
-  return rect(el.$type === 'bpmn:CallActivity' ? 5 : 2) + activityLabel(el, el.$type === 'bpmn:CallActivity' ? expanded : undefined, box, c);
+  const marker = taskMarker(el.$type, c);
+  return rect(el.$type === 'bpmn:CallActivity' ? 5 : 2) + marker +
+    activityLabel(el, el.$type === 'bpmn:CallActivity' ? expanded : undefined, box, c, marker !== '');
 }
 
 /** A pool or a lane: the frame and its title in a band along the leading edge (vertical text when horizontal). */
@@ -365,16 +421,21 @@ function containerShape(el: ModdleElement, di: ModdleElement, box: Box, c: Colou
   const horizontal = di.isHorizontal !== false;
   const pool = el.$type === 'bpmn:Participant';
   const frame = `<rect x="0" y="0" width="${n(box.width)}" height="${n(box.height)}" ${stroked(c, pool ? 2 : 1.5)}${pool ? '' : ' fill-opacity="0"'}/>`;
+  // A pool with no process is a black box: bpmn-js writes its name across the middle of the
+  // pool, with no band.
+  if (pool && el.processRef === undefined) {
+    return frame + textBlock(el.name, { x: 0, y: 0, ...box }, { align: 'center-middle', colour: c.label, cutWords: false });
+  }
   // The title sits in a 30-unit band along the leading edge; a pool also draws the band's divider.
   const band = 30;
   if (horizontal) {
     // Drawn in a frame turned a quarter left: its x runs up the band, its y across it.
     const title = textBlock(el.name, { x: -box.height, y: 0, width: box.height, height: band }, {
-      align: 'center-middle', colour: c.label, transform: 'rotate(-90)',
+      align: 'center-middle', colour: c.label, transform: 'rotate(-90)', cutWords: false,
     });
     return frame + (pool ? line(`M${band} 0V${n(box.height)}`, c, 1.5) : '') + title;
   }
-  const title = textBlock(el.name, { x: 0, y: 0, width: box.width, height: band }, { align: 'center-middle', colour: c.label });
+  const title = textBlock(el.name, { x: 0, y: 0, width: box.width, height: band }, { align: 'center-middle', colour: c.label, cutWords: false });
   return frame + (pool ? line(`M0 ${band}H${n(box.width)}`, c, 1.5) : '') + title;
 }
 
@@ -505,8 +566,12 @@ function externalLabel(el: ModdleElement, di: ModdleElement, c: Colours): string
   if (text === undefined || text.trim() === '') return '';
   const bounds = labelBounds(di);
   if (bounds === undefined) return '';
-  // A DI label box narrower than its words (common in exports) widens to bpmn-js's 90.
-  const width = Math.max(bounds.width, 90);
+  // A DI label box narrower than its words (common in exports) widens to bpmn-js's 90. When the
+  // estimated widths would wrap the text into more lines than the DI box holds, the box widens
+  // further, up to 240, so that the label does not grow down into its own shape.
+  let width = Math.max(bounds.width, 90);
+  const rows = Math.max(1, Math.round(bounds.height / (EXTERNAL_FONT_SIZE * LINE_HEIGHT)));
+  while (width < 240 && wrapText(text, width, EXTERNAL_FONT_SIZE).length > rows) width += 10;
   return textBlock(text, { x: bounds.x + bounds.width / 2 - width / 2, y: bounds.y, width, height: bounds.height }, {
     align: 'center-top', size: EXTERNAL_FONT_SIZE, colour: diColour(di.label, ['color:color']) ?? THEME.label, padding: 0,
   });

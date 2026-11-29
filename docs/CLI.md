@@ -427,7 +427,9 @@ Tidying up a `.lila` — the MCP tools `rename_process`, `delete_process`, `rena
   its revision and those of the scenarios that extend it go up. A name another scenario of the
   process already answers to exits `1`.
 - `lila scenario delete <project.lila> <scenario>` deletes a scenario with its saved runs. The last
-  scenario of the process, or one other scenarios extend, exits `1`.
+  scenario of the process, or one other scenarios extend, exits `1`, unless another process runs
+  this one in place (a call activity with `lila:expand`, R-PLAN-6): its parameters then come from
+  the caller's scenarios, and the last scenario may go.
 
 `<scenario>` is a scenario of the process (its file name, with or without `.scenario.json`, or its
 `"name"`); `--process slug` picks the process of a `.lila` with several. A refusal writes nothing.

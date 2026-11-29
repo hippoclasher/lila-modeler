@@ -1060,14 +1060,14 @@ it('el idioma guardado manda sobre el del sistema (LILA-210)', async () => {
  */
 it('la corrida pide los mensajes del motor en el idioma activo (#280)', async () => {
   await click(T.app.ejecutar);
-  expect(mocks.gate.mock.calls.at(-1)?.at(-1)).toEqual({ locale: 'en' });
+  expect(mocks.gate.mock.calls.at(-1)?.at(-1)).toMatchObject({ locale: 'en' });
   expect(mocks.worker.mock.calls.at(-1)?.[2]).toMatchObject({ locale: 'en' });
 
   const select = selectIdioma();
   await act(async () => { select.value = 'es'; select.dispatchEvent(new Event('change', { bubbles: true })); });
   await click(ES.app.ejecutar);
 
-  expect(mocks.gate.mock.calls.at(-1)?.at(-1)).toEqual({ locale: 'es' });
+  expect(mocks.gate.mock.calls.at(-1)?.at(-1)).toMatchObject({ locale: 'es' });
   expect(mocks.worker.mock.calls.at(-1)?.[2]).toMatchObject({ locale: 'es' });
 });
 
@@ -4052,11 +4052,12 @@ it('the palette does not open while a file operation holds the app (#410, QA of 
 
 // --- #455: modelling without simulating ---
 
-/** A message intermediate catch event: correct BPMN, outside the simulated subset (E-NOSOP). */
+/** A signal intermediate catch event: correct BPMN, outside the simulated subset (E-NOSOP). A message one
+ * with one way in and one out is a wait since R-MSG-3. */
 const CON_MENSAJE = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D" targetNamespace="x"><bpmn:process id="Process_mensaje" isExecutable="false">
 <bpmn:startEvent id="Start_A"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
-<bpmn:intermediateCatchEvent id="Msg_1" name="Wait"><bpmn:incoming>F1</bpmn:incoming><bpmn:outgoing>F2</bpmn:outgoing><bpmn:messageEventDefinition id="Def_1"/></bpmn:intermediateCatchEvent>
+<bpmn:intermediateCatchEvent id="Msg_1" name="Wait"><bpmn:incoming>F1</bpmn:incoming><bpmn:outgoing>F2</bpmn:outgoing><bpmn:signalEventDefinition id="Def_1"/></bpmn:intermediateCatchEvent>
 <bpmn:endEvent id="End_A"><bpmn:incoming>F2</bpmn:incoming></bpmn:endEvent>
 <bpmn:sequenceFlow id="F1" sourceRef="Start_A" targetRef="Msg_1"/><bpmn:sequenceFlow id="F2" sourceRef="Msg_1" targetRef="End_A"/>
 </bpmn:process></bpmn:definitions>`;

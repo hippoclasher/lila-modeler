@@ -35,6 +35,7 @@ describe('fieldsForKind (§ 2.5, columna «Applies to»)', () => {
   it('un inicio ofrece las llegadas y un flujo solo la probabilidad', () => {
     expect(fieldsForKind('start')).toEqual([
       'interTriggerTimer',
+      'arrivalPhases',
       'triggerCount',
       'calendar',
       'fixedCost',
@@ -163,7 +164,7 @@ describe('fieldsForStep (#333/#396, Lote M: Llegadas, Tiempos, Rutas, Recursos, 
   });
 
   it('las dos llegadas de un inicio van juntas al paso Llegadas', () => {
-    expect(fieldsForStep('arrivals', 'start')).toEqual(['interTriggerTimer', 'triggerCount']);
+    expect(fieldsForStep('arrivals', 'start')).toEqual(['interTriggerTimer', 'arrivalPhases', 'triggerCount']);
     expect(sinReservados(fieldsForStep('times', 'start'))).toEqual(['fixedCost']);
   });
 
@@ -246,6 +247,13 @@ describe('esTiempoEnSegundos', () => {
     expect(esTiempoEnSegundos(['resources', 'cajero', 'capacity'])).toBe(false);
     // `interTriggerTimer` sí, que es la otra distribución de tiempo.
     expect(esTiempoEnSegundos(['elements', 'Start_1', 'interTriggerTimer', 'mean'])).toBe(true);
+  });
+
+  it('R-ARR-12: the start of an arrival phase and its distribution are times', () => {
+    expect(esTiempoEnSegundos(['elements', 'Start_1', 'arrivalPhases', 0, 'from'])).toBe(true);
+    expect(esTiempoEnSegundos(['elements', 'Start_1', 'arrivalPhases', 0, 'interTriggerTimer', 'mean'])).toBe(true);
+    expect(esTiempoEnSegundos(['elements', 'Start_1', 'arrivalPhases', 0, 'interTriggerTimer', 'shape'])).toBe(false);
+    expect(esTiempoEnSegundos(['elements', 'Start_1', 'arrivalPhases', 0])).toBe(false);
   });
 });
 

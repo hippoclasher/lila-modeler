@@ -61,6 +61,11 @@ import { stream, type Rng } from './rng.js';
 export interface SimElement {
   processingTime?: Distribution | undefined;
   interTriggerTimer?: Distribution | undefined;
+  /**
+   * R-ARR-12: from `from` (seconds since `run.start`, clock time) the time between arrivals is the
+   * phase's `interTriggerTimer`, until the next phase; before the first, the element's own.
+   */
+  arrivalPhases?: readonly { readonly from: number; readonly interTriggerTimer: Distribution }[] | undefined;
   triggerCount?: number | undefined;
   probability?: number | undefined;
   fixedCost?: number | undefined;
@@ -1761,7 +1766,26 @@ export function runReplication(
       if (interTrigger !== undefined && count < (element?.triggerCount ?? Infinity)) {
         // La cadencia se mide en tiempo de reloj y **después** se desplaza a la apertura
         // (R-ARR-6): el muestreo consume el mismo uniforme haya calendario o no (R-DET-3).
-        const sampled = next.t + Math.max(0, sample(interTrigger, rngFor(next.startId)));
+        // R-ARR-12: with arrival phases the draw follows the phase in force; a draw that would
+        // land past the start of the next phase is dropped and drawn again from that start with
+        // the new phase's distribution (exact for exponential times, which have no memory).
+        const phases = element?.arrivalPhases;
+        let sampled: number;
+        if (phases === undefined || phases.length === 0) {
+          sampled = next.t + Math.max(0, sample(interTrigger, rngFor(next.startId)));
+        } else {
+          let from = next.t;
+          let index = -1;
+          while (index + 1 < phases.length && phases[index + 1]!.from <= from) index += 1;
+          for (;;) {
+            const dist = index < 0 ? interTrigger : phases[index]!.interTriggerTimer;
+            sampled = from + Math.max(0, sample(dist, rngFor(next.startId)));
+            const boundary = phases[index + 1];
+            if (boundary === undefined || sampled < boundary.from) break;
+            from = boundary.from;
+            index += 1;
+          }
+        }
         const calendar = hasCalendars ? calendarFor(next.startId, NO_POOLS) : undefined;
         const at = calendar === undefined ? sampled : nextOpen(calendar, sampled);
         if (at < tStop) heap.push({ t: at, kind: 'arrive', startId: next.startId });
