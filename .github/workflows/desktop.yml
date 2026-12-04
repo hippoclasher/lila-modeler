@@ -90,6 +90,7 @@ jobs:
           sparse-checkout: |
             apps/desktop/package.json
             docs/releases
+            docs/themes
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
@@ -112,6 +113,8 @@ jobs:
           cp "$dmg" "$exe" candidate/assets/
           (cd candidate/assets && sha256sum -- *.dmg *.exe > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS)
           test "$(wc -l < candidate/assets/SHA256SUMS)" -eq 2
+          # Colour themes to import under Settings ▸ Appearance (docs/THEMES.md), attached as they are.
+          if compgen -G "docs/themes/*.json" > /dev/null; then cp docs/themes/*.json candidate/assets/; fi
           notes="docs/releases/v${version}.md"
           if [ -f "$notes" ]; then
             cp "$notes" candidate/notes.md
@@ -176,4 +179,5 @@ jobs:
             candidate/assets/*-mac-arm64.dmg
             candidate/assets/*-win-x64.exe
             candidate/assets/SHA256SUMS
+            candidate/assets/*.json
           fail_on_unmatched_files: true

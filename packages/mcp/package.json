@@ -1,6 +1,6 @@
 {
   "name": "@lila-modeler/mcp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "MCP server (stdio) for Lila Modeler: model, validate, simulate and document BPMN processes from an AI agent, on top of @lila-modeler/engine",
   "license": "Apache-2.0",
   "type": "module",
@@ -37,7 +37,7 @@
     "prepack": "npm run build && node scripts/bundle-resources.mjs"
   },
   "dependencies": {
-    "@lila-modeler/engine": "1.1.0",
+    "@lila-modeler/engine": "1.1.1",
     "@modelcontextprotocol/server": "^2.0.0",
     "zod": "^4.5.4"
   },

@@ -42,7 +42,10 @@ body {
      Both are set inline by their dividers (#406). The `subbarra` row is «Scenario ▾» and Results'
      tools over the canvas, the `dock` row the results table under the Results map (Lote M,
      `DockSimular.css`); where nothing is drawn there the rows collapse. */
-  grid-template-columns: auto 1fr var(--panel-ancho, 320px);
+  /* `minmax(0, 1fr)`, not `1fr`: a bare `1fr` has the min-content width of its column as floor,
+     so a long row of process tabs (or any wide child) widened the column past the window and the
+     whole app scrolled sideways. The tab row scrolls on its own instead (`.diagramas`). */
+  grid-template-columns: auto minmax(0, 1fr) var(--panel-ancho, 320px);
   grid-template-rows: auto auto 1fr auto auto auto;
   height: 100vh;
 }
@@ -60,7 +63,7 @@ body {
 }
 
 .app.sin-panel {
-  grid-template-columns: auto 1fr 0;
+  grid-template-columns: auto minmax(0, 1fr) 0;
 }
 
 /* The beta build on Pages (#704, `AvisoBeta.tsx`): a one-line band over the editor (or the phone
@@ -956,6 +959,16 @@ body {
   background: var(--bg-surface);
   border-top: 1px solid var(--border);
   grid-area: diagramas;
+  /* Many processes, or long names, do not fit the canvas width: the tabs keep their size and
+     the row scrolls by itself, so the window never gets a horizontal scroll bar. */
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.diagramas > * {
+  flex-shrink: 0;
 }
 
 /* ---------- barra de estado ---------- */

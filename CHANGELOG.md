@@ -5,6 +5,23 @@ All notable changes to Lila Modeler are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
+A patch for 1.1.0: a project with many processes no longer makes the whole window scroll sideways,
+and two calm colour themes, Schiefer Hell and Schiefer Dunkel, come with the release to import.
+
+### Fixed
+
+- **No horizontal scroll bar on a narrow window**: the canvas column of the main grid was `1fr`,
+  whose floor is the widest thing in it, so a row of process tabs wider than the canvas pushed the
+  right panel out of the window and the whole app scrolled sideways. The column is now
+  `minmax(0, 1fr)`, the tab row scrolls on its own and keeps the active tab in view.
+
+### Added
+
+- **Two importable colour themes** in `docs/themes/`: *Schiefer Hell* (light) and *Schiefer Dunkel*
+  (dark), grey surfaces with one blue accent. The desktop release attaches both JSON files.
+
 ## [1.1.0] - 2026-11-29
 
 A minor release on top of 1.0.2: a call activity can run the process it calls, so a sub-process

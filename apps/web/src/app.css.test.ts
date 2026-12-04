@@ -266,9 +266,19 @@ it('hidden regions collapse with child selectors, and their dividers stay over t
   const ocultos = bloque('.app.sin-izquierda > .paleta,\n.app.sin-panel > .panel,\n.app.sin-diagramas > .diagramas,\n.app.sin-estado > .estado');
   expect(ocultos).toContain('display: none');
   expect(appCss).not.toMatch(/\.sin-panel \.panel/);
-  expect(bloque('.app.sin-panel')).toContain('grid-template-columns: auto 1fr 0');
+  expect(bloque('.app.sin-panel')).toContain('grid-template-columns: auto minmax(0, 1fr) 0');
   expect(bloque('.app.sin-panel > .divisor')).toContain('margin-left: -6px');
   expect(bloque('.app.sin-izquierda > .divisor-izquierdo')).toContain('margin-right: -6px');
+});
+
+it('a wide row of process tabs scrolls by itself instead of widening the window', () => {
+  // A bare `1fr` has the column's min-content as floor: seven long tab names pushed the right
+  // panel out of the window and the whole app scrolled sideways.
+  expect(bloque('.app')).toContain('grid-template-columns: auto minmax(0, 1fr) var(--panel-ancho, 320px)');
+  const fila = bloqueDeLinea('.diagramas');
+  expect(fila).toContain('min-width: 0');
+  expect(fila).toContain('overflow-x: auto');
+  expect(bloque('.diagramas > *')).toContain('flex-shrink: 0');
 });
 
 it('the left column divider sits on the right edge of the palette, under the menus (#406)', () => {

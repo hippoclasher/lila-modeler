@@ -56,9 +56,15 @@ export function PestanasProcesos(props: {
     cerrar();
   };
   const activo = props.procesos[props.activo];
+  // The tab row scrolls sideways when the tabs do not fit: keep the active tab in view.
+  const barra = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const pestana = barra.current?.querySelector<HTMLElement>('.pestana.activa');
+    pestana?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [props.activo, props.procesos.length]);
 
   return (
-    <nav id={props.idRegion} className="diagramas">
+    <nav ref={barra} id={props.idRegion} className="diagramas">
       {props.origen !== null && (
         <button type="button" className="enlace volver-origen" disabled={props.deshabilitado} onClick={props.onVolver}>
           {S.procesos.volverA(props.origen)}
