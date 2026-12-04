@@ -440,7 +440,10 @@ export function Lienzo({ xmlInicial, onListo, onEstado, onSeleccion }: Props): R
       staging.style.cssText =
         'position:fixed;left:-10000px;top:0;width:1024px;height:768px;visibility:hidden';
       document.body.appendChild(staging);
-      return { modeler: new Modeler({ ...opciones, container: staging }), staging };
+      // The theme's colours as they are NOW: `opciones` was built when the canvas mounted, and a
+      // theme picked since then (or a call into another process, which opens a new modeler) must
+      // not come back with the colours of the theme that was active at mount.
+      return { modeler: new Modeler({ ...opciones, bpmnRenderer: coloresDelDiagrama(), container: staging }), staging };
     };
 
     const abrir = async (xml: string): Promise<boolean> => {

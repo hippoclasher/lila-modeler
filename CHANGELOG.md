@@ -5,6 +5,17 @@ All notable changes to Lila Modeler are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-04
+
+A patch for 1.1.1: a theme picked while the app runs now reaches every process you open.
+
+### Fixed
+
+- **The theme reaches every process**: a new canvas (another process, a call activity opened in
+  place) was built with the diagram colours of the theme that was active when the app started, so
+  after picking another theme the shapes came back in the old one until the theme was applied again.
+  Each new canvas now reads the theme's colours when it is created.
+
 ## [1.1.1] - 2026-12-04
 
 A patch for 1.1.0: a project with many processes no longer makes the whole window scroll sideways,
